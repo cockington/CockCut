@@ -1,3 +1,4 @@
+import { GRADE_LAYER_TYPE, hasGrade } from "@/color/grade";
 import { mediaTimeToSeconds, roundMediaTime, TICKS_PER_SECOND } from "@/wasm";
 import type { RetimeConfig } from "@/timeline";
 import { getElementLocalTime } from "@/animation";
@@ -535,7 +536,12 @@ function resolveEffectLayerNode({
 		return null;
 	}
 
-	const definition = effectsRegistry.get(node.params.effectType);
+	const { effectType, grade } = node.params;
+	if (effectType === GRADE_LAYER_TYPE) {
+		return hasGrade(grade) ? { passes: [], grade } : null;
+	}
+
+	const definition = effectsRegistry.get(effectType);
 	const passes = resolveEffectPasses({
 		definition,
 		effectParams: node.params.effectParams,

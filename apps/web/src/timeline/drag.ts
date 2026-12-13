@@ -35,6 +35,8 @@ export interface GraphicDragData extends BaseDragData {
 export interface EffectDragData extends BaseDragData {
 	type: "effect";
 	effectType: string;
+	/** A color filter, which goes into the grade of a clip or its own layer. */
+	filterType?: string;
 	targetElementTypes: VisualElement["type"][];
 }
 

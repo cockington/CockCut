@@ -1,3 +1,4 @@
+import type { Grade } from "@/color/types";
 import type { BlendMode } from "@/rendering";
 import type { ActiveClipAnimation } from "@/clip-animations";
 import type { EffectPass } from "@/effects/types";
@@ -22,10 +23,11 @@ export type FrameTransitionDescriptor = {
 /** A clip to draw on its own, animate, and leave in the texture of a layer. */
 export type FrameAnimationDescriptor = ActiveClipAnimation & {
 	textureId: string;
-	items: FrameItemDescriptor[];
+	items: CompositorItemDescriptor[];
 };
 
-export type FrameItemDescriptor =
+/** What the compositor itself knows how to draw. */
+export type CompositorItemDescriptor =
 	| {
 			type: "layer";
 			textureId: string;
@@ -39,6 +41,22 @@ export type FrameItemDescriptor =
 			type: "sceneEffect";
 			effectPassGroups: EffectPass[][];
 	  };
+
+/** Changes the colours of everything below it. */
+export type SceneGradeDescriptor = {
+	type: "sceneGrade";
+	textureId: string;
+	grade: Grade;
+	seed: number;
+};
+
+export type FrameItemDescriptor =
+	| CompositorItemDescriptor
+	| SceneGradeDescriptor;
+
+export type CompositorFrameDescriptor = Omit<FrameDescriptor, "items"> & {
+	items: CompositorItemDescriptor[];
+};
 
 export type QuadTransformDescriptor = {
 	centerX: number;

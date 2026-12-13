@@ -1,3 +1,4 @@
+import type { Grade } from "@/color/types";
 import type { ElementAnimations } from "@/animation/types";
 import type { ClipAnimation } from "@/clip-animations/types";
 import type { TextLook } from "@/text-styles/types";
@@ -125,6 +126,7 @@ export interface VideoElement extends BaseTimelineElement {
 	retime?: RetimeConfig;
 	effects?: Effect[];
 	masks?: Mask[];
+	grade?: Grade;
 	transitionIn?: ElementTransition;
 	animationIn?: ClipAnimation;
 	animationOut?: ClipAnimation;
@@ -136,6 +138,7 @@ export interface ImageElement extends BaseTimelineElement {
 	hidden?: boolean;
 	effects?: Effect[];
 	masks?: Mask[];
+	grade?: Grade;
 	transitionIn?: ElementTransition;
 	animationIn?: ClipAnimation;
 	animationOut?: ClipAnimation;
@@ -173,6 +176,8 @@ export interface GraphicElement extends BaseTimelineElement {
 export interface EffectElement extends BaseTimelineElement {
 	type: "effect";
 	effectType: string;
+	/** Only for adjustment layers, whose type is `GRADE_LAYER_TYPE`. */
+	grade?: Grade;
 }
 
 export type ElementUpdatePatch = { params?: Partial<ParamValues> };

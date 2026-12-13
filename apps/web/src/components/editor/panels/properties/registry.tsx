@@ -23,7 +23,11 @@ import {
 	DashboardSpeed02Icon,
 	Motion01Icon,
 	PaintBoardIcon,
+	SlidersHorizontalIcon,
 } from "@hugeicons/core-free-icons";
+import { AdjustTab } from "@/color/components/adjust-tab";
+import { GRADE_LAYER_TYPE } from "@/color/grade";
+import { ADJUST_TAB_ID } from "@/color/targets";
 import { ElementParamsTab } from "./components/element-params-tab";
 import { ClipEffectsTab, StandaloneEffectTab } from "@/effects/components/effects-tab";
 import { MasksTab } from "@/masks/components/masks-tab";
@@ -180,6 +184,21 @@ function buildClipEffectsTab({
 	};
 }
 
+function buildAdjustTab({
+	element,
+}: {
+	element: VideoElement | ImageElement | EffectElement;
+}): PropertiesTabDef {
+	return {
+		id: ADJUST_TAB_ID,
+		label: "Adjust",
+		icon: <HugeiconsIcon icon={SlidersHorizontalIcon} size={16} />,
+		content: ({ trackId }) => (
+			<AdjustTab key={element.id} element={element} trackId={trackId} />
+		),
+	};
+}
+
 function buildTextTab({ element }: { element: TextElement }): PropertiesTabDef {
 	return {
 		id: "text",
@@ -285,6 +304,7 @@ function getVideoConfig({
 			buildTransformTab({ element }),
 			...(showAudioTab ? [buildAudioTab({ element })] : []),
 			buildSpeedTab({ element }),
+			buildAdjustTab({ element }),
 			buildBlendingTab({ element }),
 			buildMasksTab({ element }),
 			buildClipEffectsTab({ element }),
@@ -301,6 +321,7 @@ function getImageConfig({
 		defaultTab: "transform",
 		tabs: [
 			buildTransformTab({ element }),
+			buildAdjustTab({ element }),
 			buildBlendingTab({ element }),
 			buildMasksTab({ element }),
 			buildClipEffectsTab({ element }),
@@ -356,6 +377,12 @@ function getEffectConfig({
 }: {
 	element: EffectElement;
 }): ElementPropertiesConfig {
+	if (element.effectType === GRADE_LAYER_TYPE) {
+		return {
+			defaultTab: ADJUST_TAB_ID,
+			tabs: [buildAdjustTab({ element })],
+		};
+	}
 	return {
 		defaultTab: "effects",
 		tabs: [buildStandaloneEffectTab({ element })],

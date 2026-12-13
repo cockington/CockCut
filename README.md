@@ -1,6 +1,6 @@
 # cockcut
 
-A free video editor that runs in your browser, with CapCut-style transitions, animations and text.
+A free video editor that runs in your browser, with CapCut-style filters, transitions, animations and text.
 
 cockcut is a fork of [OpenCut Classic](https://github.com/OpenCut-app/opencut-classic), the original OpenCut editor, which is archived upstream. It isn't affiliated with or endorsed by OpenCut or CapCut.
 
@@ -9,6 +9,14 @@ cockcut is a fork of [OpenCut Classic](https://github.com/OpenCut-app/opencut-cl
 Open the Transitions tab, then click **+** on a transition to put it on the cut nearest the playhead, or drag it onto a cut. Click a transition on the timeline to change its length, replace it, apply it to every cut, or remove it.
 
 There are 356, modelled on CapCut's, and they work between clips on any video track. They are in `apps/web/src/transitions`.
+
+## Color
+
+- **Filters**: 453 one-click looks, named and modelled after CapCut's. Click **+** to put one on the selected clips (or the one nearest the playhead), or drag it onto a clip. Drop it on an empty part of the timeline to get a layer that colors everything below it.
+- **Adjust**, on the right when a video or photo is selected: sliders for light, color and detail, HSL, curves, color wheels and `.cube` LUT files. It can copy its colors to every clip.
+- **Adjustment layers**, from the Adjustment tab: the same controls for everything below the layer.
+
+It is all in `apps/web/src/color`; the filters are in `catalog`.
 
 ## Animations
 

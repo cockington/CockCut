@@ -13,6 +13,7 @@ import {
 	buildStickerElement,
 	buildElementFromMedia,
 	buildEffectElement,
+	buildGradeLayer,
 } from "@/timeline/element-utils";
 import { AddTrackCommand, InsertElementCommand } from "@/commands/timeline";
 import { BatchCommand } from "@/commands";
@@ -78,6 +79,7 @@ export interface DragDropConfig {
 		elementId: string;
 		effectType: string;
 	}) => void;
+	applyFilter: (args: ElementRef & { filterType: string }) => void;
 	isSnappingEnabled: () => boolean;
 	applyTransition: (args: {
 		trackId: string;
@@ -759,6 +761,11 @@ export class DragDropController {
 		target: DropTarget;
 		dragData: Extract<TimelineDragData, { type: "effect" }>;
 	}): void {
+		const { filterType } = dragData;
+		if (target.targetElement && filterType) {
+			this.config.applyFilter({ ...target.targetElement, filterType });
+			return;
+		}
 		if (target.targetElement) {
 			this.config.addClipEffect({
 				trackId: target.targetElement.trackId,
@@ -768,10 +775,16 @@ export class DragDropController {
 			return;
 		}
 
-		const element = buildEffectElement({
-			effectType: dragData.effectType,
-			startTime: target.xPosition,
-		});
+		const element = filterType
+			? buildGradeLayer({
+					name: dragData.name,
+					grade: { filter: { type: filterType, amount: 1 } },
+					startTime: target.xPosition,
+				})
+			: buildEffectElement({
+					effectType: dragData.effectType,
+					startTime: target.xPosition,
+				});
 
 		const existingEffectTrack = orderedTracks({
 			sceneTracks: this.config.getSceneTracks(),

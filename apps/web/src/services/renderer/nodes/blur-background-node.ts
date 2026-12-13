@@ -1,3 +1,4 @@
+import type { Grade } from "@/color/types";
 import type { EffectPass } from "@/effects/types";
 import type { RetimeConfig } from "@/timeline";
 import { BaseNode } from "./base-node";
@@ -15,6 +16,7 @@ export type BlurBackgroundNodeParams = {
 	trimEnd: number;
 	retime?: RetimeConfig;
 	blurIntensity: number;
+	grade?: Grade;
 };
 
 export type BackdropSource = {

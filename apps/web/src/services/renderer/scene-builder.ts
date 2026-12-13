@@ -94,6 +94,7 @@ function buildTrackNodes({
 					new EffectLayerNode({
 						effectType: element.effectType,
 						effectParams: element.params,
+						grade: element.grade,
 						timeOffset: element.startTime,
 						duration: element.duration,
 					}),
@@ -125,6 +126,7 @@ function buildTrackNodes({
 							blendMode: readBlendModeFromParams({ params: element.params }),
 							effects: element.effects ?? [],
 							masks: element.masks ?? [],
+							grade: element.grade,
 							animationIn: element.animationIn,
 							animationOut: element.animationOut,
 						}),
@@ -145,6 +147,7 @@ function buildTrackNodes({
 							blendMode: readBlendModeFromParams({ params: element.params }),
 							effects: element.effects ?? [],
 							masks: element.masks ?? [],
+							grade: element.grade,
 							animationIn: element.animationIn,
 							animationOut: element.animationOut,
 							...(isPreview && {
@@ -258,6 +261,7 @@ function buildBlurBackgroundNodes({
 				trimEnd: element.trimEnd,
 				retime: element.type === "video" ? element.retime : undefined,
 				blurIntensity,
+				grade: element.grade,
 			}),
 		);
 	}

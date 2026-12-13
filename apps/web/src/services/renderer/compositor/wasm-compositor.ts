@@ -13,8 +13,8 @@ import {
 	recordWasmFrameProfile,
 } from "@/diagnostics/render-perf";
 import type {
+	CompositorFrameDescriptor,
 	ExternalTextureDescriptor,
-	FrameDescriptor,
 	RenderedTextureDescriptor,
 	TextureUploadDescriptor,
 } from "./types";
@@ -105,7 +105,7 @@ class WasmCompositor {
 		}
 	}
 
-	render(frame: FrameDescriptor) {
+	render(frame: CompositorFrameDescriptor) {
 		renderFrame(frame);
 		if (isRenderPerfEnabled()) {
 			recordWasmFrameProfile(

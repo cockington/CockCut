@@ -6,6 +6,8 @@ import {
 	fullCanvasTransform,
 } from "./compositor/frame-descriptor";
 import type {
+	CompositorFrameDescriptor,
+	CompositorItemDescriptor,
 	FrameAnimationDescriptor,
 	FrameDescriptor,
 	FrameTransitionDescriptor,
@@ -15,6 +17,7 @@ import {
 	getAnimationKey,
 	getShaderProgress,
 } from "@/clip-animations/renderer";
+import { gradeRenderer } from "@/color/renderer";
 import { transitionRenderer } from "@/transitions/renderer";
 import { wasmCompositor } from "./compositor/wasm-compositor";
 import { resolveRenderTree } from "./resolve";
@@ -28,6 +31,7 @@ const TRANSITION_TEXTURE_ID = "transition:output";
 let blendedFrameCount = 0;
 let hasWarnedAboutTransitions = false;
 let hasWarnedAboutAnimations = false;
+let hasWarnedAboutGrades = false;
 
 export type CanvasRendererParams = {
 	width: number;
@@ -95,6 +99,12 @@ export class CanvasRenderer {
 					keepIds: [
 						...animations.map(({ textureId }) => textureId),
 						...(transition ? [TRANSITION_TEXTURE_ID] : []),
+						...[frame, transition?.from, transition?.to].flatMap(
+							(part) =>
+								part?.items.flatMap((item) =>
+									item.type === "sceneGrade" ? [item.textureId] : [],
+								) ?? [],
+						),
 					],
 				}),
 		});
@@ -118,7 +128,7 @@ export class CanvasRenderer {
 			: frame;
 		measureSpanSync({
 			name: "renderFrame",
-			fn: () => wasmCompositor.render(finalFrame),
+			fn: () => wasmCompositor.render(this.applyGrades(finalFrame)),
 		});
 		wasmCompositor.shownBy = this;
 	}
@@ -139,6 +149,51 @@ export class CanvasRenderer {
 			height: this.height,
 			draw: (ctx) => ctx.drawImage(output, 0, 0),
 		});
+	}
+
+	/**
+	 * Adjustment layers: whatever is below one is drawn, graded and put back as
+	 * a single picture.
+	 */
+	private applyGrades(frame: FrameDescriptor): CompositorFrameDescriptor {
+		const { width, height } = this;
+		let items: CompositorItemDescriptor[] = [];
+		for (const item of frame.items) {
+			if (item.type !== "sceneGrade") {
+				items.push(item);
+				continue;
+			}
+			const { textureId, grade, seed } = item;
+			try {
+				wasmCompositor.render({ ...frame, items });
+				const output = gradeRenderer.render({
+					source: wasmCompositor.getCanvas(),
+					grade,
+					seed,
+					width,
+					height,
+				});
+				this.syncBlendedTexture({ id: textureId, output });
+				items = [
+					{
+						type: "layer",
+						textureId,
+						transform: fullCanvasTransform(this),
+						opacity: 1,
+						blendMode: "normal",
+						effectPassGroups: [],
+						mask: null,
+					},
+				];
+			} catch (error) {
+				// Same as for transitions: show the picture as it was.
+				if (!hasWarnedAboutGrades) {
+					hasWarnedAboutGrades = true;
+					console.warn("Adjustment layer could not be rendered:", error);
+				}
+			}
+		}
+		return { ...frame, items };
 	}
 
 	/**
@@ -215,12 +270,12 @@ export class CanvasRenderer {
 		const { width, height } = this;
 		const { type, progress, from, to } = transition;
 		try {
-			wasmCompositor.render(from);
+			wasmCompositor.render(this.applyGrades(from));
 			transitionRenderer.setSource({
 				side: "from",
 				source: wasmCompositor.getCanvas(),
 			});
-			wasmCompositor.render(to);
+			wasmCompositor.render(this.applyGrades(to));
 			transitionRenderer.setSource({
 				side: "to",
 				source: wasmCompositor.getCanvas(),

@@ -4,6 +4,7 @@ import { useCommittedRef } from "@/hooks/use-committed-ref";
 import { toast } from "sonner";
 import { useTimelineStore } from "@/timeline/timeline-store";
 import { buildClipAnimation, NO_CLIP_MESSAGE } from "@/clip-animations";
+import { applyFilter } from "@/color/targets";
 import { loadFonts } from "@/fonts/google-fonts";
 import { buildTextAnimation } from "@/text-styles/animations";
 import { applyEffect } from "@/text-styles/edit";
@@ -51,6 +52,8 @@ export function useTimelineDragDrop({
 		executeCommand: (command) => editor.command.execute({ command }),
 		insertElement: (args) => editor.timeline.insertElement(args),
 		addClipEffect: (args) => editor.timeline.addClipEffect(args),
+		applyFilter: ({ filterType, ...clip }) =>
+			applyFilter({ editor, clips: [clip], type: filterType }),
 		isSnappingEnabled: () => useTimelineStore.getState().snappingEnabled,
 		applyTransition: ({ trackId, elementId, transitionType }) =>
 			editor.timeline.addTransition({

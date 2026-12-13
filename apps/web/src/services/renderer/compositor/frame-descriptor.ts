@@ -1,4 +1,7 @@
 import { drawCssBackground } from "@/gradients";
+import { hasGrade } from "@/color/grade";
+import { getGradedSize, getGradeKey, gradeRenderer } from "@/color/renderer";
+import type { Grade } from "@/color/types";
 import { getMaskDefinition } from "@/masks";
 import { incrementCounter } from "@/diagnostics/render-perf";
 import type { AnyBaseNode } from "../nodes/base-node";
@@ -19,6 +22,7 @@ import { renderTextToContext, TextNode } from "../nodes/text-node";
 import { VideoNode } from "../nodes/video-node";
 import type { ResolvedVisualSourceNodeState } from "../nodes/visual-node";
 import type {
+	CompositorItemDescriptor,
 	FrameAnimationDescriptor,
 	FrameDescriptor,
 	FrameItemDescriptor,
@@ -29,6 +33,11 @@ import type {
 	TextureUploadDescriptor,
 } from "./types";
 import { DEFAULT_GRAPHIC_SOURCE_SIZE } from "@/graphics";
+import { TICKS_PER_SECOND } from "@/wasm";
+
+/** How often the grain of a graded picture changes. */
+const GRAIN_FPS = 24;
+let hasWarnedAboutGrades = false;
 
 export async function buildFrameDescriptor({
 	node,
@@ -63,6 +72,7 @@ export async function buildFrameDescriptor({
 	await collectNode({
 		node,
 		renderer,
+		time,
 		path: "root",
 		items,
 		textures,
@@ -154,6 +164,7 @@ async function buildTransitionFrameDescriptor({
 		await collectNode({
 			node: node.children[index],
 			renderer,
+			time,
 			path: `root:${index}`,
 			items,
 			textures,
@@ -189,6 +200,7 @@ async function buildTransitionFrameDescriptor({
 async function collectNode({
 	node,
 	renderer,
+	time,
 	path,
 	items,
 	textures,
@@ -196,6 +208,7 @@ async function collectNode({
 }: {
 	node: AnyBaseNode;
 	renderer: CanvasRenderer;
+	time: number;
 	path: string;
 	items: FrameItemDescriptor[];
 	textures: Map<string, TextureUploadDescriptor>;
@@ -206,6 +219,7 @@ async function collectNode({
 			await collectNode({
 				node: node.children[index],
 				renderer,
+				time,
 				path: `${path}:${index}`,
 				items,
 				textures,
@@ -246,6 +260,15 @@ async function collectNode({
 	}
 
 	if (node instanceof EffectLayerNode) {
+		if (node.resolved?.grade) {
+			items.push({
+				type: "sceneGrade",
+				textureId: `${path}:grade`,
+				grade: node.resolved.grade,
+				seed: getGrainSeed({ time }),
+			});
+			return;
+		}
 		if (!node.resolved || node.resolved.passes.length === 0) {
 			return;
 		}
@@ -265,7 +288,10 @@ async function collectNode({
 		const { backdropSource, passes } = node.resolved;
 		// The source reference plus the frame's timestamp identify the picture,
 		// which lets us skip redraws on frozen frames.
-		const contentHash = `blur:${identityKey(backdropSource.source)}:${backdropSource.sourceTimestamp ?? ""}:${backdropSource.width}x${backdropSource.height}:${width}x${height}`;
+		const { grade } = node.params;
+		const seed = getGrainSeed({ time });
+		const gradeKey = hasGrade(grade) ? getGradeKey({ grade, seed }) : "";
+		const contentHash = `blur:${gradeKey}:${identityKey(backdropSource.source)}:${backdropSource.sourceTimestamp ?? ""}:${backdropSource.width}x${backdropSource.height}:${width}x${height}`;
 		textures.set(textureId, {
 			kind: "rendered",
 			id: textureId,
@@ -281,8 +307,11 @@ async function collectNode({
 				const scaledHeight = backdropSource.height * coverScale;
 				const offsetX = (width - scaledWidth) / 2;
 				const offsetY = (height - scaledHeight) / 2;
+				const picture = hasGrade(grade)
+					? gradePicture({ ...backdropSource, grade, seed })
+					: backdropSource.source;
 				ctx.drawImage(
-					backdropSource.source,
+					picture,
 					offsetX,
 					offsetY,
 					scaledWidth,
@@ -311,6 +340,7 @@ async function collectNode({
 		await collectVisualSourceNode({
 			node,
 			renderer,
+			time,
 			path,
 			items,
 			textures,
@@ -334,6 +364,7 @@ async function collectNode({
 async function collectVisualSourceNode({
 	node,
 	renderer,
+	time,
 	path,
 	items,
 	textures,
@@ -341,6 +372,7 @@ async function collectVisualSourceNode({
 }: {
 	node: VideoNode | ImageNode | StickerNode | GraphicNode;
 	renderer: CanvasRenderer;
+	time: number;
 	path: string;
 	items: FrameItemDescriptor[];
 	textures: Map<string, TextureUploadDescriptor>;
@@ -368,17 +400,41 @@ async function collectVisualSourceNode({
 			: (node.resolved as ResolvedVisualSourceNodeState).sourceHeight;
 
 	const textureId = `${path}:source`;
-	textures.set(textureId, {
-		kind: "external",
-		id: textureId,
-		source,
-		width: sourceWidth,
-		height: sourceHeight,
-		sourceTimestamp:
-			node instanceof GraphicNode
-				? undefined
-				: (node.resolved as ResolvedVisualSourceNodeState).sourceTimestamp,
-	});
+	const sourceTimestamp =
+		node instanceof GraphicNode
+			? undefined
+			: (node.resolved as ResolvedVisualSourceNodeState).sourceTimestamp;
+	const grade =
+		node instanceof VideoNode || node instanceof ImageNode
+			? node.params.grade
+			: undefined;
+	if (hasGrade(grade)) {
+		const seed = getGrainSeed({ time });
+		const size = getGradedSize({ width: sourceWidth, height: sourceHeight });
+		textures.set(textureId, {
+			kind: "rendered",
+			id: textureId,
+			contentHash: `${getGradeKey({ grade, seed })}:${identityKey(source)}:${sourceTimestamp ?? ""}`,
+			...size,
+			draw: (ctx) =>
+				ctx.drawImage(
+					gradePicture({ source, ...size, grade, seed }),
+					0,
+					0,
+					size.width,
+					size.height,
+				),
+		});
+	} else {
+		textures.set(textureId, {
+			kind: "external",
+			id: textureId,
+			source,
+			width: sourceWidth,
+			height: sourceHeight,
+			sourceTimestamp,
+		});
+	}
 
 	const transform = computeVisualTransform({
 		renderer,
@@ -394,7 +450,7 @@ async function collectVisualSourceNode({
 		textures,
 	});
 
-	const clipItems: FrameItemDescriptor[] = [
+	const clipItems: CompositorItemDescriptor[] = [
 		{
 			type: "layer",
 			textureId,
@@ -559,7 +615,7 @@ function buildMaskArtifacts({
 	textures: Map<string, TextureUploadDescriptor>;
 }): {
 	mask: LayerMaskDescriptor | null;
-	strokeLayer: FrameItemDescriptor | null;
+	strokeLayer: CompositorItemDescriptor | null;
 } {
 	const mask = node.params.masks?.[0];
 	if (!mask) {
@@ -646,7 +702,7 @@ function buildMaskArtifacts({
 
 	const stroke = definition.renderer.stroke;
 	const hasStroke = mask.params.strokeWidth > 0 && Boolean(stroke);
-	let strokeLayer: FrameItemDescriptor | null = null;
+	let strokeLayer: CompositorItemDescriptor | null = null;
 	if (hasStroke && stroke) {
 		const strokeTextureId = `${path}:mask-stroke`;
 		const strokeContentHash = `stroke:${mask.type}:${JSON.stringify(mask.params)}:${transformHash(transform)}:${canvasWidth}x${canvasHeight}:stroke=${stroke.kind}`;
@@ -738,6 +794,37 @@ function drawTransformedCanvas({
 
 function transformHash(transform: QuadTransformDescriptor): string {
 	return `${transform.centerX}:${transform.centerY}:${transform.width}:${transform.height}:${transform.rotationDegrees}:${transform.flipX ? 1 : 0}:${transform.flipY ? 1 : 0}`;
+}
+
+function getGrainSeed({ time }: { time: number }): number {
+	return Math.floor((time / TICKS_PER_SECOND) * GRAIN_FPS);
+}
+
+/** Returns the picture as it was if its colours can't be changed. */
+function gradePicture({
+	source,
+	width,
+	height,
+	grade,
+	seed,
+}: {
+	source: CanvasImageSource;
+	width: number;
+	height: number;
+	grade: Grade;
+	seed: number;
+}): CanvasImageSource {
+	if (source instanceof SVGImageElement) return source;
+	try {
+		const size = getGradedSize({ width, height });
+		return gradeRenderer.render({ source, ...size, grade, seed });
+	} catch (error) {
+		if (!hasWarnedAboutGrades) {
+			hasWarnedAboutGrades = true;
+			console.warn("Colors could not be adjusted:", error);
+		}
+		return source;
+	}
 }
 
 // Stable identity key for CanvasImageSource. Using a WeakMap → counter keeps

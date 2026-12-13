@@ -1,3 +1,5 @@
+import { GRADE_LAYER_TYPE } from "@/color/grade";
+import type { Grade } from "@/color/types";
 import { DEFAULT_NEW_ELEMENT_DURATION } from "@/timeline/creation";
 import {
 	MASKABLE_ELEMENT_TYPES,
@@ -141,6 +143,29 @@ export function buildEffectElement({
 		effectType,
 		params: instance.params,
 		duration: duration ?? DEFAULT_NEW_ELEMENT_DURATION,
+		startTime,
+		trimStart: ZERO_MEDIA_TIME,
+		trimEnd: ZERO_MEDIA_TIME,
+	};
+}
+
+/** An adjustment layer: changes the colours of everything below it. */
+export function buildGradeLayer({
+	name,
+	grade,
+	startTime,
+}: {
+	name: string;
+	grade?: Grade;
+	startTime: MediaTime;
+}): CreateEffectElement {
+	return {
+		type: "effect",
+		name,
+		effectType: GRADE_LAYER_TYPE,
+		params: {},
+		...(grade && { grade }),
+		duration: DEFAULT_NEW_ELEMENT_DURATION,
 		startTime,
 		trimStart: ZERO_MEDIA_TIME,
 		trimEnd: ZERO_MEDIA_TIME,

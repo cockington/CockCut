@@ -125,26 +125,12 @@ export class FrameBlender {
 		const cached = programs.get(key);
 		if (cached) return cached;
 
-		const program = gl.createProgram();
-		gl.attachShader(
-			program,
-			compileShader({ gl, kind: gl.VERTEX_SHADER, source: VERTEX_SHADER }),
-		);
-		gl.attachShader(
-			program,
-			compileShader({
-				gl,
-				kind: gl.FRAGMENT_SHADER,
-				source: this.buildShader({ key }),
-			}),
-		);
-		gl.bindAttribLocation(program, 0, "a_position");
-		gl.linkProgram(program);
-		if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-			throw new Error(
-				`Shader '${key}' failed to link: ${gl.getProgramInfoLog(program)}`,
-			);
-		}
+		const program = compileProgram({
+			gl,
+			name: key,
+			vertex: VERTEX_SHADER,
+			fragment: this.buildShader({ key }),
+		});
 		gl.useProgram(program);
 		gl.uniform1i(gl.getUniformLocation(program, "u_from"), 0);
 		gl.uniform1i(gl.getUniformLocation(program, "u_to"), 1);
@@ -159,7 +145,41 @@ export class FrameBlender {
 	}
 }
 
-function createTexture({ gl }: { gl: WebGL2RenderingContext }): WebGLTexture {
+export function compileProgram({
+	gl,
+	name,
+	vertex,
+	fragment,
+}: {
+	gl: WebGL2RenderingContext;
+	name: string;
+	vertex: string;
+	fragment: string;
+}): WebGLProgram {
+	const program = gl.createProgram();
+	gl.attachShader(
+		program,
+		compileShader({ gl, kind: gl.VERTEX_SHADER, source: vertex }),
+	);
+	gl.attachShader(
+		program,
+		compileShader({ gl, kind: gl.FRAGMENT_SHADER, source: fragment }),
+	);
+	gl.bindAttribLocation(program, 0, "a_position");
+	gl.linkProgram(program);
+	if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+		throw new Error(
+			`Shader '${name}' failed to link: ${gl.getProgramInfoLog(program)}`,
+		);
+	}
+	return program;
+}
+
+export function createTexture({
+	gl,
+}: {
+	gl: WebGL2RenderingContext;
+}): WebGLTexture {
 	const texture = gl.createTexture();
 	gl.bindTexture(gl.TEXTURE_2D, texture);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);

@@ -1,5 +1,6 @@
 import { BaseNode } from "./base-node";
 import type { ActiveClipAnimation, ClipAnimation } from "@/clip-animations";
+import type { Grade } from "@/color/types";
 import type { Effect, EffectPass } from "@/effects/types";
 import type { Mask } from "@/masks/types";
 import type { BlendMode, Transform } from "@/rendering";
@@ -29,6 +30,7 @@ export interface VisualNodeParams {
 	blendMode?: BlendMode;
 	effects?: Effect[];
 	masks?: Mask[];
+	grade?: Grade;
 	animationIn?: ClipAnimation;
 	animationOut?: ClipAnimation;
 }
