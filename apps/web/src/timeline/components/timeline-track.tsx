@@ -5,6 +5,7 @@ import { TimelineElement } from "./timeline-element";
 import type { TimelineTrack } from "@/timeline";
 import type { TimelineElement as TimelineElementType } from "@/timeline";
 import { TIMELINE_LAYERS } from "./layers";
+import { AnimationMarkers } from "@/clip-animations/components/animation-markers";
 import { TransitionMarkers } from "@/transitions/components/transition-markers";
 import type { ElementDragView } from "@/timeline";
 
@@ -110,7 +111,10 @@ export function TimelineTrackContent({
 					})
 				)}
 				{dragView.kind !== "dragging" && (
-					<TransitionMarkers track={track} zoomLevel={zoomLevel} />
+					<>
+						<AnimationMarkers track={track} zoomLevel={zoomLevel} />
+						<TransitionMarkers track={track} zoomLevel={zoomLevel} />
+					</>
 				)}
 			</div>
 		</div>

@@ -8,13 +8,13 @@ cockcut is a fork of [OpenCut Classic](https://github.com/OpenCut-app/opencut-cl
 
 Open the Transitions tab, then click **+** on a transition to put it on the cut nearest the playhead, or drag it onto a cut. Click a transition on the timeline to change its length, replace it, apply it to every cut, or remove it.
 
-- **Basic**: Mix, Black Fade, Blur, Wipe
-- **Camera**: Pull In, Pull Out, Whip Left, Whip Right, Whip Up, Whip Down, Spin, Shake
-- **Light**: Floodlight, Glare, White Flash, Film Burn
-- **Glitch**: TV Scrub, Glitch, RGB Split
-- **Mask**: Paper Ball, Tearing Paper, Clouds, Iris
+There are 356, modelled on CapCut's, and they work between clips on any video track. They are in `apps/web/src/transitions`.
 
-They work between clips on the main track. The shaders are in `apps/web/src/transitions/definitions.ts`; add an entry there to make a new one.
+## Animations
+
+The Animations tab has 251 ways for a clip to come in and 219 for it to go out, modelled on CapCut's. Click **+** to put one on the selected clips (or the one nearest the playhead), or drag it onto a clip. Click the strip at the start or end of a clip to change its length, replace it, apply it to every clip on the track, or remove it.
+
+They are in `apps/web/src/clip-animations/catalog`, most of them built from the transitions.
 
 ## Why?
 

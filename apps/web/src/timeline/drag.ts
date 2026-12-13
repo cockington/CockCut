@@ -1,3 +1,4 @@
+import type { AnimationSide } from "@/clip-animations/types";
 import type { MaskableElement, VisualElement } from "./types";
 import type { ParamValues } from "@/params";
 
@@ -39,10 +40,17 @@ export interface TransitionDragData extends BaseDragData {
 	transitionType: string;
 }
 
+export interface AnimationDragData extends BaseDragData {
+	type: "animation";
+	side: AnimationSide;
+	animationType: string;
+}
+
 export type TimelineDragData =
 	| MediaDragData
 	| TextDragData
 	| StickerDragData
 	| GraphicDragData
 	| EffectDragData
-	| TransitionDragData;
+	| TransitionDragData
+	| AnimationDragData;

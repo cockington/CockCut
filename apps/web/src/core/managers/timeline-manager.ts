@@ -30,6 +30,11 @@ import {
 import { resolveAnimationTarget } from "@/timeline/animation-targets";
 import { BatchCommand } from "@/commands";
 import {
+	ANIMATION_FIELDS,
+	type AnimationSide,
+	type ClipAnimation,
+} from "@/clip-animations";
+import {
 	type ElementTransition,
 	planTransition,
 	pruneOrphanTransitions,
@@ -365,6 +370,25 @@ export class TimelineManager {
 				trackId,
 				elementId,
 				patch: { transitionIn: transition ?? undefined },
+			})),
+		});
+	}
+
+	/** Pass `null` to remove the animation on that side of the clips. */
+	setClipAnimation({
+		clips,
+		side,
+		animation,
+	}: {
+		clips: { trackId: string; elementId: string }[];
+		side: AnimationSide;
+		animation: ClipAnimation | null;
+	}): void {
+		this.updateElements({
+			updates: clips.map(({ trackId, elementId }) => ({
+				trackId,
+				elementId,
+				patch: { [ANIMATION_FIELDS[side]]: animation ?? undefined },
 			})),
 		});
 	}

@@ -18,6 +18,7 @@ import { renderTextToContext, TextNode } from "../nodes/text-node";
 import { VideoNode } from "../nodes/video-node";
 import type { ResolvedVisualSourceNodeState } from "../nodes/visual-node";
 import type {
+	FrameAnimationDescriptor,
 	FrameDescriptor,
 	FrameItemDescriptor,
 	FrameTransitionDescriptor,
@@ -40,6 +41,7 @@ export async function buildFrameDescriptor({
 	frame: FrameDescriptor;
 	textures: TextureUploadDescriptor[];
 	transition: FrameTransitionDescriptor | null;
+	animations: FrameAnimationDescriptor[];
 }> {
 	const [activeTransition, ...otherTransitions] =
 		node instanceof RootNode ? node.getTransitionsAt({ time }) : [];
@@ -55,6 +57,7 @@ export async function buildFrameDescriptor({
 
 	const items: FrameItemDescriptor[] = [];
 	const textures = new Map<string, TextureUploadDescriptor>();
+	const animations: FrameAnimationDescriptor[] = [];
 
 	await collectNode({
 		node,
@@ -62,6 +65,7 @@ export async function buildFrameDescriptor({
 		path: "root",
 		items,
 		textures,
+		animations,
 	});
 
 	incrementCounter({ name: "frameItems", by: items.length });
@@ -71,6 +75,7 @@ export async function buildFrameDescriptor({
 		frame: createFrame({ renderer, items }),
 		textures: [...textures.values()],
 		transition: null,
+		animations,
 	};
 }
 
@@ -115,6 +120,7 @@ async function buildTransitionFrameDescriptor({
 	frame: FrameDescriptor;
 	textures: TextureUploadDescriptor[];
 	transition: FrameTransitionDescriptor;
+	animations: FrameAnimationDescriptor[];
 }> {
 	const { fromClipId, toClipId, startTime, endTime, type } = transition;
 	const clipIds = node.children.map((child) =>
@@ -138,6 +144,7 @@ async function buildTransitionFrameDescriptor({
 	const toItems: FrameItemDescriptor[] = [];
 	const aboveItems: FrameItemDescriptor[] = [];
 	const textures = new Map<string, TextureUploadDescriptor>();
+	const animations: FrameAnimationDescriptor[] = [];
 
 	for (let index = 0; index < node.children.length; index++) {
 		const clipId = clipIds[index];
@@ -149,6 +156,7 @@ async function buildTransitionFrameDescriptor({
 			path: `root:${index}`,
 			items,
 			textures,
+			animations,
 		});
 		if (index > lastClipIndex) {
 			aboveItems.push(...items);
@@ -173,6 +181,7 @@ async function buildTransitionFrameDescriptor({
 			from: createFrame({ renderer, items: fromItems }),
 			to: createFrame({ renderer, items: toItems }),
 		},
+		animations,
 	};
 }
 
@@ -182,12 +191,14 @@ async function collectNode({
 	path,
 	items,
 	textures,
+	animations,
 }: {
 	node: AnyBaseNode;
 	renderer: CanvasRenderer;
 	path: string;
 	items: FrameItemDescriptor[];
 	textures: Map<string, TextureUploadDescriptor>;
+	animations: FrameAnimationDescriptor[];
 }): Promise<void> {
 	if (node instanceof RootNode) {
 		for (let index = 0; index < node.children.length; index++) {
@@ -197,6 +208,7 @@ async function collectNode({
 				path: `${path}:${index}`,
 				items,
 				textures,
+				animations,
 			});
 		}
 		return;
@@ -301,6 +313,7 @@ async function collectNode({
 			path,
 			items,
 			textures,
+			animations,
 		});
 		return;
 	}
@@ -322,12 +335,14 @@ async function collectVisualSourceNode({
 	path,
 	items,
 	textures,
+	animations,
 }: {
 	node: VideoNode | ImageNode | StickerNode | GraphicNode;
 	renderer: CanvasRenderer;
 	path: string;
 	items: FrameItemDescriptor[];
 	textures: Map<string, TextureUploadDescriptor>;
+	animations: FrameAnimationDescriptor[];
 }) {
 	if (!node.resolved) {
 		return;
@@ -377,18 +392,39 @@ async function collectVisualSourceNode({
 		textures,
 	});
 
+	const clipItems: FrameItemDescriptor[] = [
+		{
+			type: "layer",
+			textureId,
+			transform,
+			opacity: node.resolved.opacity,
+			blendMode: node.params.blendMode ?? "normal",
+			effectPassGroups: node.resolved.effectPasses,
+			mask,
+		},
+		...(strokeLayer ? [strokeLayer] : []),
+	];
+	const { clipAnimation } = node.resolved;
+	if (!clipAnimation) {
+		items.push(...clipItems);
+		return;
+	}
+
+	const animatedTextureId = `${path}:animated`;
+	animations.push({
+		...clipAnimation,
+		textureId: animatedTextureId,
+		items: clipItems,
+	});
 	items.push({
 		type: "layer",
-		textureId,
-		transform,
-		opacity: node.resolved.opacity,
+		textureId: animatedTextureId,
+		transform: fullCanvasTransform(renderer),
+		opacity: 1,
 		blendMode: node.params.blendMode ?? "normal",
-		effectPassGroups: node.resolved.effectPasses,
-		mask,
+		effectPassGroups: [],
+		mask: null,
 	});
-	if (strokeLayer) {
-		items.push(strokeLayer);
-	}
 }
 
 function collectTextNode({

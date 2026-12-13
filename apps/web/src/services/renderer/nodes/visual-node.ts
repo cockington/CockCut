@@ -1,4 +1,5 @@
 import { BaseNode } from "./base-node";
+import type { ActiveClipAnimation, ClipAnimation } from "@/clip-animations";
 import type { Effect, EffectPass } from "@/effects/types";
 import type { Mask } from "@/masks/types";
 import type { BlendMode, Transform } from "@/rendering";
@@ -28,6 +29,8 @@ export interface VisualNodeParams {
 	blendMode?: BlendMode;
 	effects?: Effect[];
 	masks?: Mask[];
+	animationIn?: ClipAnimation;
+	animationOut?: ClipAnimation;
 }
 
 export interface ResolvedVisualNodeState {
@@ -35,6 +38,8 @@ export interface ResolvedVisualNodeState {
 	transform: Transform;
 	opacity: number;
 	effectPasses: EffectPass[][];
+	/** The in or out animation playing right now. */
+	clipAnimation?: ActiveClipAnimation | null;
 }
 
 export interface ResolvedVisualSourceNodeState extends ResolvedVisualNodeState {

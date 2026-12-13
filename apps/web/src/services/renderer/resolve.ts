@@ -1,6 +1,7 @@
 import { mediaTimeToSeconds, roundMediaTime, TICKS_PER_SECOND } from "@/wasm";
 import type { RetimeConfig } from "@/timeline";
 import { getElementLocalTime } from "@/animation";
+import { getActiveClipAnimation } from "@/clip-animations";
 import { resolveEffectParamsAtTime } from "@/animation/effect-param-channel";
 import {
 	buildGaussianBlurPasses,
@@ -229,6 +230,12 @@ function resolveVisualState({
 		localTime,
 		transform,
 		opacity,
+		clipAnimation: getActiveClipAnimation({
+			clip: params,
+			clipTime,
+			before: params.placement?.before,
+			after: params.placement?.after,
+		}),
 		effectPasses: resolveEffectPassGroups({
 			effects: params.effects,
 			animations: params.animations,

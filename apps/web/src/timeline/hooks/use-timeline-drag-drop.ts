@@ -3,6 +3,7 @@ import { useEditor } from "@/editor/use-editor";
 import { useCommittedRef } from "@/hooks/use-committed-ref";
 import { toast } from "sonner";
 import { useTimelineStore } from "@/timeline/timeline-store";
+import { buildClipAnimation, NO_CLIP_MESSAGE } from "@/clip-animations";
 import { buildTransition, NO_JOIN_MESSAGE } from "@/transitions";
 import {
 	DragDropController,
@@ -48,6 +49,13 @@ export function useTimelineDragDrop({
 				transition: buildTransition({ type: transitionType }),
 			}),
 		rejectTransition: () => toast.info(NO_JOIN_MESSAGE),
+		applyAnimation: ({ trackId, elementId, side, animationType }) =>
+			editor.timeline.setClipAnimation({
+				clips: [{ trackId, elementId }],
+				side,
+				animation: buildClipAnimation({ side, type: animationType }),
+			}),
+		rejectAnimation: () => toast.info(NO_CLIP_MESSAGE),
 	};
 	const configRef = useCommittedRef(config);
 	const [controller] = useState(() => new DragDropController({ configRef }));

@@ -1,15 +1,42 @@
 import { createCanvasSurface } from "@/services/renderer/canvas-utils";
-import { TransitionRenderer } from "./renderer";
+import { createTransitionRenderer, type FrameBlender } from "./renderer";
 
 const PREVIEW_IMAGE_PATH = "/effects/preview.jpg";
-export const TRANSITION_PREVIEW_WIDTH = 160;
-export const TRANSITION_PREVIEW_HEIGHT = 90;
+export const LOOK_PREVIEW_WIDTH = 160;
+export const LOOK_PREVIEW_HEIGHT = 90;
 
-/** Draws the thumbnails in the transitions panel, on its own WebGL context. */
-class TransitionPreviewService {
-	private readonly renderer = new TransitionRenderer();
+interface PreviewSources {
+	from: OffscreenCanvas;
+	to: OffscreenCanvas;
+}
+
+/** Draws the thumbnails of a panel, on its own WebGL context. */
+export class LookPreviewService {
+	private readonly blender: FrameBlender;
+	private readonly buildSources: (args: {
+		image: HTMLImageElement;
+	}) => PreviewSources;
+	private readonly getProgress: (args: {
+		key: string;
+		progress: number;
+	}) => number;
 	private ready: Promise<void> | null = null;
 	private stills: Promise<void> = Promise.resolve();
+
+	constructor({
+		blender,
+		buildSources,
+		getProgress = ({ progress }) => progress,
+	}: {
+		blender: FrameBlender;
+		buildSources: (args: { image: HTMLImageElement }) => PreviewSources;
+		/** Turns the share of time that has passed into the shader's progress. */
+		getProgress?: (args: { key: string; progress: number }) => number;
+	}) {
+		this.blender = blender;
+		this.buildSources = buildSources;
+		this.getProgress = getProgress;
+	}
 
 	/**
 	 * Compiling a shader blocks the page, so stills are drawn one per frame.
@@ -19,7 +46,7 @@ class TransitionPreviewService {
 		isWanted,
 		...options
 	}: {
-		type: string;
+		key: string;
 		progress: number;
 		target: HTMLCanvasElement;
 		isWanted: () => boolean;
@@ -34,47 +61,47 @@ class TransitionPreviewService {
 	}
 
 	async render({
-		type,
+		key,
 		progress,
 		target,
 	}: {
-		type: string;
+		key: string;
 		progress: number;
 		target: HTMLCanvasElement;
 	}): Promise<void> {
 		this.ready ??= this.loadSources();
 		await this.ready;
-		const output = this.renderer.render({
-			type,
-			progress,
-			width: TRANSITION_PREVIEW_WIDTH,
-			height: TRANSITION_PREVIEW_HEIGHT,
+		const output = this.blender.render({
+			key,
+			progress: this.getProgress({ key, progress }),
+			width: LOOK_PREVIEW_WIDTH,
+			height: LOOK_PREVIEW_HEIGHT,
 		});
-		target.getContext("2d")?.drawImage(output, 0, 0);
+		const context = target.getContext("2d");
+		context?.clearRect(0, 0, target.width, target.height);
+		context?.drawImage(output, 0, 0);
 	}
 
 	private async loadSources(): Promise<void> {
 		const image = new Image();
 		image.src = PREVIEW_IMAGE_PATH;
 		await image.decode();
-		this.renderer.setSource({ side: "from", source: buildScene({ image }) });
-		this.renderer.setSource({
-			side: "to",
-			source: buildScene({ image, isIncoming: true }),
-		});
+		const { from, to } = this.buildSources({ image });
+		this.blender.setSource({ side: "from", source: from });
+		this.blender.setSource({ side: "to", source: to });
 	}
 }
 
 /** The incoming scene is the same photo, mirrored and tinted differently. */
-function buildScene({
+export function buildPreviewScene({
 	image,
 	isIncoming = false,
 }: {
 	image: HTMLImageElement;
 	isIncoming?: boolean;
 }): OffscreenCanvas {
-	const width = TRANSITION_PREVIEW_WIDTH;
-	const height = TRANSITION_PREVIEW_HEIGHT;
+	const width = LOOK_PREVIEW_WIDTH;
+	const height = LOOK_PREVIEW_HEIGHT;
 	const { canvas, context } = createCanvasSurface({ width, height });
 	const scale = Math.max(
 		width / image.naturalWidth,
@@ -107,4 +134,10 @@ function buildScene({
 	return canvas;
 }
 
-export const transitionPreviewService = new TransitionPreviewService();
+export const transitionPreviewService = new LookPreviewService({
+	blender: createTransitionRenderer(),
+	buildSources: ({ image }) => ({
+		from: buildPreviewScene({ image }),
+		to: buildPreviewScene({ image, isIncoming: true }),
+	}),
+});

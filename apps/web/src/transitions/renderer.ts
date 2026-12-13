@@ -8,7 +8,7 @@ import { FRAGMENT_TOOLKIT } from "./shaders/toolkit";
 
 type Side = "from" | "to";
 
-interface CompiledTransition {
+interface CompiledShader {
 	program: WebGLProgram;
 	progress: WebGLUniformLocation | null;
 	resolution: WebGLUniformLocation | null;
@@ -18,16 +18,31 @@ interface GlState {
 	canvas: OffscreenCanvas;
 	gl: WebGL2RenderingContext;
 	textures: Record<Side, WebGLTexture>;
-	programs: Map<string, CompiledTransition>;
+	programs: Map<string, CompiledShader>;
 }
 
 /**
- * Blends two full frames with a transition shader. It sits next to the wgpu
- * compositor rather than inside it so that adding a transition needs no Rust
- * build and works with the published `opencut-wasm` package.
+ * Blends two full frames with a shader. It sits next to the wgpu compositor
+ * rather than inside it so that adding a look needs no Rust build and works with
+ * the published `opencut-wasm` package.
  */
-export class TransitionRenderer {
+export class FrameBlender {
 	private state: GlState | null = null;
+	private readonly buildShader: (args: { key: string }) => string;
+	private readonly hasAlpha: boolean;
+
+	constructor({
+		buildShader,
+		hasAlpha = false,
+	}: {
+		/** The fragment shader for a key, asked for once per key. */
+		buildShader: (args: { key: string }) => string;
+		/** Whether the shader outputs transparency, as premultiplied alpha. */
+		hasAlpha?: boolean;
+	}) {
+		this.buildShader = buildShader;
+		this.hasAlpha = hasAlpha;
+	}
 
 	/** Copies `source` right away, so the caller may reuse its canvas. */
 	setSource({ side, source }: { side: Side; source: TexImageSource }): void {
@@ -39,19 +54,19 @@ export class TransitionRenderer {
 
 	/** The returned canvas is reused by the next call: copy it in the same task. */
 	render({
-		type,
+		key,
 		progress,
 		width,
 		height,
 	}: {
-		type: string;
+		key: string;
 		progress: number;
 		width: number;
 		height: number;
 	}): OffscreenCanvas {
 		const state = this.ensureState();
 		const { gl, canvas, textures } = state;
-		const { program, ...uniforms } = this.getProgram({ state, type });
+		const { program, ...uniforms } = this.getProgram({ state, key });
 
 		if (canvas.width !== width || canvas.height !== height) {
 			canvas.width = width;
@@ -75,7 +90,7 @@ export class TransitionRenderer {
 
 		const canvas = new OffscreenCanvas(1, 1);
 		const gl = canvas.getContext("webgl2", {
-			alpha: false,
+			alpha: this.hasAlpha,
 			antialias: false,
 			preserveDrawingBuffer: true,
 		});
@@ -102,16 +117,13 @@ export class TransitionRenderer {
 
 	private getProgram({
 		state: { gl, programs },
-		type,
+		key,
 	}: {
 		state: GlState;
-		type: string;
-	}): CompiledTransition {
-		const cached = programs.get(type);
+		key: string;
+	}): CompiledShader {
+		const cached = programs.get(key);
 		if (cached) return cached;
-
-		const definition = getTransitionDefinition({ type });
-		if (!definition) throw new Error(`Unknown transition '${type}'`);
 
 		const program = gl.createProgram();
 		gl.attachShader(
@@ -123,18 +135,14 @@ export class TransitionRenderer {
 			compileShader({
 				gl,
 				kind: gl.FRAGMENT_SHADER,
-				source:
-					FRAGMENT_PRELUDE +
-					FRAGMENT_TOOLKIT +
-					definition.shader +
-					FRAGMENT_MAIN,
+				source: this.buildShader({ key }),
 			}),
 		);
 		gl.bindAttribLocation(program, 0, "a_position");
 		gl.linkProgram(program);
 		if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
 			throw new Error(
-				`Transition '${type}' failed to link: ${gl.getProgramInfoLog(program)}`,
+				`Shader '${key}' failed to link: ${gl.getProgramInfoLog(program)}`,
 			);
 		}
 		gl.useProgram(program);
@@ -146,7 +154,7 @@ export class TransitionRenderer {
 			progress: gl.getUniformLocation(program, "u_progress"),
 			resolution: gl.getUniformLocation(program, "u_resolution"),
 		};
-		programs.set(type, compiled);
+		programs.set(key, compiled);
 		return compiled;
 	}
 }
@@ -175,11 +183,20 @@ function compileShader({
 	gl.shaderSource(shader, source);
 	gl.compileShader(shader);
 	if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-		throw new Error(
-			`Transition shader failed to compile: ${gl.getShaderInfoLog(shader)}`,
-		);
+		throw new Error(`Shader failed to compile: ${gl.getShaderInfoLog(shader)}`);
 	}
 	return shader;
 }
 
-export const transitionRenderer = new TransitionRenderer();
+function buildTransitionShader({ key }: { key: string }): string {
+	const definition = getTransitionDefinition({ type: key });
+	if (!definition) throw new Error(`Unknown transition '${key}'`);
+	return (
+		FRAGMENT_PRELUDE + FRAGMENT_TOOLKIT + definition.shader + FRAGMENT_MAIN
+	);
+}
+
+export const createTransitionRenderer = () =>
+	new FrameBlender({ buildShader: buildTransitionShader });
+
+export const transitionRenderer = createTransitionRenderer();

@@ -1,4 +1,5 @@
 import type { BlendMode } from "@/rendering";
+import type { ActiveClipAnimation } from "@/clip-animations";
 import type { EffectPass } from "@/effects/types";
 
 export type FrameDescriptor = {
@@ -16,6 +17,12 @@ export type FrameTransitionDescriptor = {
 	progress: number;
 	from: FrameDescriptor;
 	to: FrameDescriptor;
+};
+
+/** A clip to draw on its own, animate, and leave in the texture of a layer. */
+export type FrameAnimationDescriptor = ActiveClipAnimation & {
+	textureId: string;
+	items: FrameItemDescriptor[];
 };
 
 export type FrameItemDescriptor =

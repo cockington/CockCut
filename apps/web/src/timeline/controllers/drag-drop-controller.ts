@@ -36,6 +36,7 @@ import type {
 import type { TimelineDragData } from "@/timeline/drag";
 import type { MediaAsset } from "@/media/types";
 import type { ProcessedMediaAsset } from "@/media/processing";
+import { type AnimationSide, findNearestClip } from "@/clip-animations";
 import { findNearestJoinOnTracks } from "@/transitions";
 import {
 	mediaTime,
@@ -79,6 +80,14 @@ export interface DragDropConfig {
 	}) => void;
 	/** The transition was dropped with no pair of clips to go between. */
 	rejectTransition: () => void;
+	applyAnimation: (args: {
+		trackId: string;
+		elementId: string;
+		side: AnimationSide;
+		animationType: string;
+	}) => void;
+	/** The animation was dropped with no clip on the timeline. */
+	rejectAnimation: () => void;
 }
 
 export interface DragDropConfigRef {
@@ -105,8 +114,18 @@ interface TimelineCoords {
 
 // --- Pure helpers ---
 
-/** Transitions attach to a cut; everything else becomes a timeline element. */
-type ElementDragData = Exclude<TimelineDragData, { type: "transition" }>;
+/** These attach to clips; everything else becomes a timeline element. */
+type AttachedDragData = Extract<
+	TimelineDragData,
+	{ type: "transition" | "animation" }
+>;
+type ElementDragData = Exclude<TimelineDragData, AttachedDragData>;
+
+function isAttachedDrag(
+	dragData: TimelineDragData,
+): dragData is AttachedDragData {
+	return dragData.type === "transition" || dragData.type === "animation";
+}
 
 function elementTypeFromDrag({
 	dragData,
@@ -228,9 +247,9 @@ export class DragDropController {
 			return;
 		}
 
-		if (dragData.type === "transition") {
+		if (isAttachedDrag(dragData)) {
 			this.setOver({
-				dropTarget: this.getTransitionDropTarget(coords),
+				dropTarget: this.getAttachedDropTarget({ dragData, coords }),
 				elementType: null,
 			});
 			event.dataTransfer.dropEffect = "copy";
@@ -295,21 +314,21 @@ export class DragDropController {
 		const hasFiles = event.dataTransfer.files?.length > 0;
 		if (!dragData && !hasFiles) return;
 
-		// Transitions are aimed at the drop point itself: a stray dragleave just
-		// before the drop can have cleared the hover state.
-		const dropCoords =
-			dragData?.type === "transition"
-				? this.getMouseTimelineCoords({ event })
-				: null;
-		const currentTarget = dropCoords
-			? this.getTransitionDropTarget(dropCoords)
-			: this.dropTarget;
+		// Transitions and animations are aimed at the drop point itself: a stray
+		// dragleave just before the drop can have cleared the hover state.
+		const attached = dragData && isAttachedDrag(dragData) ? dragData : null;
+		const dropCoords = attached ? this.getMouseTimelineCoords({ event }) : null;
+		const currentTarget =
+			attached && dropCoords
+				? this.getAttachedDropTarget({ dragData: attached, coords: dropCoords })
+				: this.dropTarget;
 		this.setIdle();
 
 		try {
 			if (dragData) {
 				if (!currentTarget) {
 					if (dragData.type === "transition") this.config.rejectTransition();
+					if (dragData.type === "animation") this.config.rejectAnimation();
 					return;
 				}
 				this.executeAssetDrop({ target: currentTarget, dragData });
@@ -466,6 +485,52 @@ export class DragDropController {
 		};
 	}
 
+	private getAttachedDropTarget({
+		dragData,
+		coords,
+	}: {
+		dragData: AttachedDragData;
+		coords: TimelineCoords;
+	}): DropTarget | null {
+		return dragData.type === "transition"
+			? this.getTransitionDropTarget(coords)
+			: this.getAnimationDropTarget({ coords, side: dragData.side });
+	}
+
+	/** The closest clip on the track under the pointer, or else on any track. */
+	private getAnimationDropTarget({
+		coords: { mouseX, mouseY },
+		side,
+	}: {
+		coords: TimelineCoords;
+		side: AnimationSide;
+	}): DropTarget | null {
+		const sceneTracks = this.config.getSceneTracks();
+		const tracks = orderedTracks({ sceneTracks });
+		const videoTracks = getVideoTracks({ tracks: sceneTracks });
+		const time =
+			(mouseX / (BASE_TIMELINE_PIXELS_PER_SECOND * this.config.zoomLevel)) *
+			TICKS_PER_SECOND;
+		const hovered = getTrackAtY({ mouseY, tracks });
+		const hoveredId = hovered && tracks[hovered.trackIndex].id;
+		const nearest =
+			findNearestClip({
+				tracks: videoTracks.filter((track) => track.id === hoveredId),
+				time,
+			}) ?? findNearestClip({ tracks: videoTracks, time });
+		if (!nearest) return null;
+		const { trackId, clip } = nearest;
+		return {
+			trackIndex: tracks.findIndex((track) => track.id === trackId),
+			isNewTrack: false,
+			insertPosition: null,
+			xPosition: mediaTime({
+				ticks: clip.startTime + (side === "in" ? 0 : clip.duration),
+			}),
+			targetElement: { trackId, elementId: clip.id },
+		};
+	}
+
 	// Shared insertion logic — new track vs existing track.
 	private insertAtTarget({
 		element,
@@ -530,6 +595,15 @@ export class DragDropController {
 					this.config.applyTransition({
 						...target.targetElement,
 						transitionType: dragData.transitionType,
+					});
+				}
+				return;
+			case "animation":
+				if (target.targetElement) {
+					this.config.applyAnimation({
+						...target.targetElement,
+						side: dragData.side,
+						animationType: dragData.animationType,
 					});
 				}
 				return;

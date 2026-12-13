@@ -8,6 +8,7 @@ import { generateUUID } from "@/utils/id";
 import { EditorCore } from "@/core";
 import { isRetimableElement } from "@/timeline";
 import { splitAnimationsAtTime } from "@/animation";
+import { omitAnimation } from "@/clip-animations";
 import { omitTransition } from "@/transitions";
 import { getSourceSpanAtClipTime } from "@/retime";
 import {
@@ -118,6 +119,13 @@ export class SplitElementsCommand extends Command {
 					splitTime: relativeTime,
 					shouldIncludeSplitBoundary: true,
 				});
+				// Each half keeps what sits on the edge it got: the transition and the
+				// in animation stay on the left, the out animation goes right.
+				const left = omitAnimation({ element, side: "out" });
+				const right = omitAnimation({
+					element: omitTransition(element),
+					side: "in",
+				});
 				let splitResult: TimelineElement[];
 
 				const leftTrimEnd = addMediaTime({
@@ -132,7 +140,7 @@ export class SplitElementsCommand extends Command {
 				if (this.retainSide === "left") {
 					splitResult = [
 						{
-							...element,
+							...left,
 							duration: leftVisibleDuration,
 							trimEnd: leftTrimEnd,
 							name: `${element.name} (left)`,
@@ -148,7 +156,7 @@ export class SplitElementsCommand extends Command {
 					});
 					splitResult = [
 						{
-							...omitTransition(element),
+							...right,
 							id: newId,
 							startTime: this.splitTime,
 							duration: rightVisibleDuration,
@@ -166,7 +174,7 @@ export class SplitElementsCommand extends Command {
 					});
 					splitResult = [
 						{
-							...element,
+							...left,
 							duration: leftVisibleDuration,
 							trimEnd: leftTrimEnd,
 							name: `${element.name} (left)`,
@@ -174,8 +182,7 @@ export class SplitElementsCommand extends Command {
 							...(retimeRef !== undefined ? { retime: retimeRef } : {}),
 						},
 						{
-							// The transition belongs to the cut the left half kept.
-							...omitTransition(element),
+							...right,
 							id: secondElementId,
 							startTime: this.splitTime,
 							duration: rightVisibleDuration,

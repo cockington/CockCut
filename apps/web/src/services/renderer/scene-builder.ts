@@ -125,6 +125,8 @@ function buildTrackNodes({
 							blendMode: readBlendModeFromParams({ params: element.params }),
 							effects: element.effects ?? [],
 							masks: element.masks ?? [],
+							animationIn: element.animationIn,
+							animationOut: element.animationOut,
 						}),
 					);
 				}
@@ -143,6 +145,8 @@ function buildTrackNodes({
 							blendMode: readBlendModeFromParams({ params: element.params }),
 							effects: element.effects ?? [],
 							masks: element.masks ?? [],
+							animationIn: element.animationIn,
+							animationOut: element.animationOut,
 							...(isPreview && {
 								maxSourceSize: PREVIEW_MAX_IMAGE_SIZE,
 							}),

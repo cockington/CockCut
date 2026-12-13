@@ -1,4 +1,5 @@
 import type { ElementType } from "react";
+import type { AnimationSide } from "@/clip-animations/types";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
@@ -8,6 +9,7 @@ import {
 	Happy01Icon,
 	HeadphonesIcon,
 	MagicWand05Icon,
+	Motion01Icon,
 	TextIcon,
 	Settings01Icon,
 	SlidersHorizontalIcon,
@@ -22,6 +24,7 @@ export const TAB_KEYS = [
 	"stickers",
 	"effects",
 	"transitions",
+	"animations",
 	"captions",
 	"adjustment",
 	"settings",
@@ -60,6 +63,10 @@ export const tabs = {
 		icon: createHugeiconsIcon({ icon: ArrowRightDoubleIcon }),
 		label: "Transitions",
 	},
+	animations: {
+		icon: createHugeiconsIcon({ icon: Motion01Icon }),
+		label: "Animations",
+	},
 	captions: {
 		icon: createHugeiconsIcon({ icon: ClosedCaptionIcon }),
 		label: "Captions",
@@ -88,6 +95,10 @@ interface AssetsPanelStore {
 	requestRevealMedia: (mediaId: string) => void;
 	clearHighlight: () => void;
 
+	/* Animations */
+	animationSide: AnimationSide;
+	setAnimationSide: (side: AnimationSide) => void;
+
 	/* Media */
 	mediaViewMode: MediaViewMode;
 	setMediaViewMode: (mode: MediaViewMode) => void;
@@ -105,6 +116,8 @@ export const useAssetsPanelStore = create<AssetsPanelStore>()(
 			requestRevealMedia: (mediaId) =>
 				set({ activeTab: "media", highlightMediaId: mediaId }),
 			clearHighlight: () => set({ highlightMediaId: null }),
+			animationSide: "in",
+			setAnimationSide: (side) => set({ animationSide: side }),
 			mediaViewMode: "grid",
 			setMediaViewMode: (mode) => set({ mediaViewMode: mode }),
 			mediaSortBy: "name",

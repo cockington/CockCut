@@ -6,9 +6,15 @@ import {
 	fullCanvasTransform,
 } from "./compositor/frame-descriptor";
 import type {
+	FrameAnimationDescriptor,
 	FrameDescriptor,
 	FrameTransitionDescriptor,
 } from "./compositor/types";
+import {
+	clipAnimationRenderer,
+	getAnimationKey,
+	getShaderProgress,
+} from "@/clip-animations/renderer";
 import { transitionRenderer } from "@/transitions/renderer";
 import { wasmCompositor } from "./compositor/wasm-compositor";
 import { resolveRenderTree } from "./resolve";
@@ -19,8 +25,9 @@ import {
 } from "@/diagnostics/render-perf";
 
 const TRANSITION_TEXTURE_ID = "transition:output";
-let transitionFrameCount = 0;
+let blendedFrameCount = 0;
 let hasWarnedAboutTransitions = false;
+let hasWarnedAboutAnimations = false;
 
 export type CanvasRendererParams = {
 	width: number;
@@ -72,7 +79,7 @@ export class CanvasRenderer {
 			name: "resolve",
 			fn: () => resolveRenderTree({ node, renderer: this, time }),
 		});
-		const { frame, textures, transition } = await measureSpanAsync({
+		const { frame, textures, transition, animations } = await measureSpanAsync({
 			name: "buildFrame",
 			fn: () => buildFrameDescriptor({ node, renderer: this, time }),
 		});
@@ -85,9 +92,24 @@ export class CanvasRenderer {
 			fn: () =>
 				wasmCompositor.syncTextures({
 					textures,
-					keepIds: transition ? [TRANSITION_TEXTURE_ID] : [],
+					keepIds: [
+						...animations.map(({ textureId }) => textureId),
+						...(transition ? [TRANSITION_TEXTURE_ID] : []),
+					],
 				}),
 		});
+		if (animations.length > 0) {
+			measureSpanSync({
+				name: "clipAnimations",
+				fn: () =>
+					this.renderAnimations({
+						animations,
+						frames: transition
+							? [frame, transition.from, transition.to]
+							: [frame],
+					}),
+			});
+		}
 		const finalFrame = transition
 			? measureSpanSync({
 					name: "transition",
@@ -99,6 +121,84 @@ export class CanvasRenderer {
 			fn: () => wasmCompositor.render(finalFrame),
 		});
 		wasmCompositor.shownBy = this;
+	}
+
+	private syncBlendedTexture({
+		id,
+		output,
+	}: {
+		id: string;
+		output: OffscreenCanvas;
+	}) {
+		blendedFrameCount += 1;
+		wasmCompositor.syncTexture({
+			kind: "rendered",
+			id,
+			contentHash: `blended:${blendedFrameCount}`,
+			width: this.width,
+			height: this.height,
+			draw: (ctx) => ctx.drawImage(output, 0, 0),
+		});
+	}
+
+	/**
+	 * Fills the textures of animated clips. The compositor only makes opaque
+	 * frames, so each clip is drawn over black and over white, which tells the
+	 * shader how transparent it is.
+	 */
+	private renderAnimations({
+		animations,
+		frames,
+	}: {
+		animations: FrameAnimationDescriptor[];
+		frames: FrameDescriptor[];
+	}): void {
+		const { width, height } = this;
+		for (const { side, type, progress, textureId, items } of animations) {
+			try {
+				const alone = items.map((item) =>
+					item.type === "layer"
+						? { ...item, blendMode: "normal" as const }
+						: item,
+				);
+				for (const [target, shade] of [
+					["from", 0],
+					["to", 1],
+				] as const) {
+					wasmCompositor.render({
+						width,
+						height,
+						clear: { color: [shade, shade, shade, 1] },
+						items: alone,
+					});
+					clipAnimationRenderer.setSource({
+						side: target,
+						source: wasmCompositor.getCanvas(),
+					});
+				}
+				const key = getAnimationKey({ side, type });
+				const output = clipAnimationRenderer.render({
+					key,
+					progress: getShaderProgress({ key, progress }),
+					width,
+					height,
+				});
+				this.syncBlendedTexture({ id: textureId, output });
+			} catch (error) {
+				// Same as for transitions: show the clip without its animation.
+				if (!hasWarnedAboutAnimations) {
+					hasWarnedAboutAnimations = true;
+					console.warn("Clip animation could not be rendered:", error);
+				}
+				for (const frame of frames) {
+					frame.items = frame.items.flatMap((item) =>
+						item.type === "layer" && item.textureId === textureId
+							? items
+							: [item],
+					);
+				}
+			}
+		}
 	}
 
 	/**
@@ -126,20 +226,12 @@ export class CanvasRenderer {
 				source: wasmCompositor.getCanvas(),
 			});
 			const output = transitionRenderer.render({
-				type,
+				key: type,
 				progress,
 				width,
 				height,
 			});
-			transitionFrameCount += 1;
-			wasmCompositor.syncTexture({
-				kind: "rendered",
-				id: TRANSITION_TEXTURE_ID,
-				contentHash: `transition:${transitionFrameCount}`,
-				width,
-				height,
-				draw: (ctx) => ctx.drawImage(output, 0, 0),
-			});
+			this.syncBlendedTexture({ id: TRANSITION_TEXTURE_ID, output });
 		} catch (error) {
 			// No WebGL2, or a project using a transition this build doesn't have:
 			// fall back to a plain cut rather than losing the frame.

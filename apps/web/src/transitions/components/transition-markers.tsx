@@ -1,19 +1,9 @@
 "use client";
 
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-	ArrowRightDoubleIcon,
-	Delete02Icon,
-	PlusSignIcon,
-} from "@hugeicons/core-free-icons";
+import { ArrowRightDoubleIcon, PlusSignIcon } from "@hugeicons/core-free-icons";
 import { useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
-import { Button } from "@/components/ui/button";
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from "@/components/ui/popover";
-import { Slider } from "@/components/ui/slider";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { useEditor } from "@/editor/use-editor";
 import { type TimelineTrack, timelineTimeToPixels } from "@/timeline";
 import { getVideoTracks } from "@/timeline/video-tracks";
@@ -26,6 +16,7 @@ import {
 	MIN_TRANSITION_SECONDS,
 	type TrackCut,
 } from "@/transitions";
+import { LookEditor } from "./look-editor";
 import { cn } from "@/utils/ui";
 import { mediaTimeFromSeconds, mediaTimeToSeconds } from "@/wasm";
 
@@ -133,19 +124,13 @@ function CutMarker({
 					<HugeiconsIcon icon={ArrowRightDoubleIcon} className="size-4" />
 				</button>
 			</PopoverTrigger>
-			<PopoverContent
-				side="top"
-				className="flex w-64 flex-col gap-3"
-				onMouseDown={(event) => event.stopPropagation()}
-			>
-				<TransitionEditor
-					name={name}
-					transition={{ ...transitionIn, duration }}
-					cut={cut}
-					trackId={trackId}
-					onReplace={browseTransitions}
-				/>
-			</PopoverContent>
+			<TransitionEditor
+				name={name}
+				transition={{ ...transitionIn, duration }}
+				cut={cut}
+				trackId={trackId}
+				onReplace={browseTransitions}
+			/>
 		</Popover>
 	);
 }
@@ -164,12 +149,8 @@ function TransitionEditor({
 	onReplace: () => void;
 }) {
 	const editor = useEditor();
-	const seconds = mediaTimeToSeconds({ time: transition.duration });
-	const maxSeconds = mediaTimeToSeconds({
-		time: getMaxTransitionDuration({ from: cut.from, to: cut.to }),
-	});
 
-	const previewDuration = (value: number) =>
+	const previewDuration = (seconds: number) =>
 		editor.timeline.previewElements({
 			updates: [
 				{
@@ -178,7 +159,7 @@ function TransitionEditor({
 					updates: {
 						transitionIn: {
 							...transition,
-							duration: mediaTimeFromSeconds({ seconds: value }),
+							duration: mediaTimeFromSeconds({ seconds }),
 						},
 					},
 				},
@@ -199,57 +180,25 @@ function TransitionEditor({
 		});
 	};
 
-	const remove = () =>
-		editor.timeline.setTransitions({
-			trackId,
-			transitions: [{ elementId: cut.to.id, transition: null }],
-		});
-
 	return (
-		<>
-			<div className="flex items-center justify-between">
-				<span className="text-sm font-medium">{name}</span>
-				<Button
-					variant="ghost"
-					size="icon"
-					aria-label="Remove transition"
-					onClick={remove}
-				>
-					<HugeiconsIcon icon={Delete02Icon} />
-				</Button>
-			</div>
-			<div className="flex items-center gap-3">
-				<Slider
-					aria-label="Transition duration"
-					min={Math.min(MIN_TRANSITION_SECONDS, maxSeconds)}
-					max={maxSeconds}
-					step={0.05}
-					value={[seconds]}
-					onValueChange={([value]) => previewDuration(value)}
-					onValueCommit={() => editor.timeline.commitPreview()}
-				/>
-				<span className="text-muted-foreground w-10 shrink-0 text-right text-xs tabular-nums">
-					{seconds.toFixed(2)}s
-				</span>
-			</div>
-			<div className="flex gap-2">
-				<Button
-					variant="secondary"
-					size="sm"
-					className="flex-1"
-					onClick={onReplace}
-				>
-					Replace
-				</Button>
-				<Button
-					variant="secondary"
-					size="sm"
-					className="flex-1"
-					onClick={applyToAll}
-				>
-					Apply to all
-				</Button>
-			</div>
-		</>
+		<LookEditor
+			name={name}
+			noun="transition"
+			seconds={mediaTimeToSeconds({ time: transition.duration })}
+			minSeconds={MIN_TRANSITION_SECONDS}
+			maxSeconds={mediaTimeToSeconds({
+				time: getMaxTransitionDuration({ from: cut.from, to: cut.to }),
+			})}
+			onDurationChange={previewDuration}
+			onDurationCommit={() => editor.timeline.commitPreview()}
+			onReplace={onReplace}
+			onApplyToAll={applyToAll}
+			onRemove={() =>
+				editor.timeline.setTransitions({
+					trackId,
+					transitions: [{ elementId: cut.to.id, transition: null }],
+				})
+			}
+		/>
 	);
 }

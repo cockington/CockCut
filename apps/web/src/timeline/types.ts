@@ -1,4 +1,5 @@
 import type { ElementAnimations } from "@/animation/types";
+import type { ClipAnimation } from "@/clip-animations/types";
 import type { Effect } from "@/effects/types";
 import type { Mask } from "@/masks/types";
 import type { ParamValues } from "@/params";
@@ -124,6 +125,8 @@ export interface VideoElement extends BaseTimelineElement {
 	effects?: Effect[];
 	masks?: Mask[];
 	transitionIn?: ElementTransition;
+	animationIn?: ClipAnimation;
+	animationOut?: ClipAnimation;
 }
 
 export interface ImageElement extends BaseTimelineElement {
@@ -133,6 +136,8 @@ export interface ImageElement extends BaseTimelineElement {
 	effects?: Effect[];
 	masks?: Mask[];
 	transitionIn?: ElementTransition;
+	animationIn?: ClipAnimation;
+	animationOut?: ClipAnimation;
 }
 
 export interface TextElement extends BaseTimelineElement {
