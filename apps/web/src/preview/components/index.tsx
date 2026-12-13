@@ -184,6 +184,8 @@ function PreviewCanvas({
 
 	const render = useCallback(() => {
 		if (!renderTree || renderingRef.current) return;
+		// An export draws on the same canvas and reads from the same decoders.
+		if (editor.project.getExportState().isExporting) return;
 
 		const renderTime = Math.min(
 			editor.playback.getCurrentTime(),
@@ -196,7 +198,8 @@ function PreviewCanvas({
 
 		if (
 			frame === lastFrameRef.current &&
-			renderTree === lastSceneRef.current
+			renderTree === lastSceneRef.current &&
+			renderer.isShowing()
 		) {
 			return;
 		}
@@ -209,7 +212,7 @@ function PreviewCanvas({
 			.then(() => {
 				renderingRef.current = false;
 			});
-	}, [renderer, renderTree, editor.playback, editor.timeline]);
+	}, [renderer, renderTree, editor.playback, editor.project, editor.timeline]);
 
 	useRafLoop(render);
 

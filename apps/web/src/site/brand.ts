@@ -1,4 +1,4 @@
-export const SITE_URL = "https://opencut.app";
+export const SITE_URL = "https://cockcut.kroni.us";
 
 export const SITE_INFO = {
 	title: "cockcut",

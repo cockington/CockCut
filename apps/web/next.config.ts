@@ -2,14 +2,18 @@ import type { NextConfig } from "next";
 import { withBotId } from "botid/next/config";
 import { withContentCollections } from "@content-collections/next";
 
+/** Plain files for any web server: no Node process and no API routes. */
+const isStaticExport = process.env.STATIC_EXPORT === "1";
+
 const nextConfig: NextConfig = {
 	compiler: {
 		removeConsole: process.env.NODE_ENV === "production",
 	},
 	reactStrictMode: true,
-	productionBrowserSourceMaps: true,
-	output: "standalone",
+	productionBrowserSourceMaps: !isStaticExport,
+	output: isStaticExport ? "export" : "standalone",
 	images: {
+		unoptimized: isStaticExport,
 		remotePatterns: [
 			{
 				protocol: "https",
@@ -51,4 +55,6 @@ const nextConfig: NextConfig = {
 	},
 };
 
-export default withContentCollections(withBotId(nextConfig));
+export default withContentCollections(
+	isStaticExport ? nextConfig : withBotId(nextConfig),
+);

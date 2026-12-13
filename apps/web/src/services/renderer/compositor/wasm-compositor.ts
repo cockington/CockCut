@@ -43,6 +43,8 @@ type ExternalCacheEntry = {
 class WasmCompositor {
 	private canvas: HTMLCanvasElement | null = null;
 	private initializedSize: { width: number; height: number } | null = null;
+	/** Who drew the picture now on the shared canvas; null once it is cleared. */
+	shownBy: object | null = null;
 	private cache = new Map<string, RenderedCacheEntry | ExternalCacheEntry>();
 
 	ensureInitialized({ width, height }: { width: number; height: number }) {
@@ -59,6 +61,7 @@ class WasmCompositor {
 			this.initializedSize.height !== height
 		) {
 			resizeCompositor(width, height);
+			this.shownBy = null;
 			this.initializedSize = { width, height };
 		}
 	}

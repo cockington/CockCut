@@ -33,7 +33,7 @@ export class VideoCache {
 	private sinks = new Map<string, VideoSinkData>();
 	private initPromises = new Map<string, Promise<void>>();
 	private frameChain = new Map<string, Promise<unknown>>();
-	private seekGenerations = new Map<string, number>();
+	private latestRequests = new Map<string, number>();
 
 	async getFrameAt({
 		mediaId: assetId,
@@ -53,12 +53,13 @@ export class VideoCache {
 		const sinkData = this.sinks.get(mediaId);
 		if (!sinkData) return null;
 
-		const generation = (this.seekGenerations.get(mediaId) ?? 0) + 1;
-		this.seekGenerations.set(mediaId, generation);
+		this.latestRequests.set(mediaId, time);
 
 		const previous = this.frameChain.get(mediaId) ?? Promise.resolve();
 		const current = previous.then(() => {
-			if (this.seekGenerations.get(mediaId) !== generation) {
+			// Skip seeks that a later one has replaced. A clip and its blurred
+			// background ask for the same time, and both need the real frame.
+			if (this.latestRequests.get(mediaId) !== time) {
 				return sinkData.currentFrame ?? null;
 			}
 			return this.resolveFrame({ sinkData, time });
@@ -335,7 +336,7 @@ export class VideoCache {
 
 		this.initPromises.delete(mediaId);
 		this.frameChain.delete(mediaId);
-		this.seekGenerations.delete(mediaId);
+		this.latestRequests.delete(mediaId);
 	}
 
 	clearAll(): void {

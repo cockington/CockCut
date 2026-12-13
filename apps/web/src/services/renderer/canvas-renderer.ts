@@ -53,6 +53,11 @@ export class CanvasRenderer {
 		return wasmCompositor.getCanvas();
 	}
 
+	/** False once a resize, thumbnail, snapshot or export has replaced our picture. */
+	isShowing(): boolean {
+		return wasmCompositor.shownBy === this;
+	}
+
 	setSize({ width, height }: { width: number; height: number }) {
 		this.width = width;
 		this.height = height;
@@ -93,6 +98,7 @@ export class CanvasRenderer {
 			name: "renderFrame",
 			fn: () => wasmCompositor.render(finalFrame),
 		});
+		wasmCompositor.shownBy = this;
 	}
 
 	/**

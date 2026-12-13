@@ -35,7 +35,7 @@ export function EditorHeader() {
 				<EditableProjectName />
 			</div>
 			<nav className="flex items-center gap-2">
-				<FeedbackPopover />
+				{process.env.NEXT_PUBLIC_STATIC_EXPORT !== "1" && <FeedbackPopover />}
 				<ExportButton />
 				<ThemeToggle />
 			</nav>
