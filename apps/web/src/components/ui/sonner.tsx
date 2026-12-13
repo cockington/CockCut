@@ -13,6 +13,13 @@ const Toaster = ({ ...props }: ToasterProps) => {
 			theme={theme as ToasterProps["theme"]}
 			className="toaster group"
 			position="bottom-right"
+			style={
+				{
+					"--info-bg": "var(--popover)",
+					"--info-border": "var(--border)",
+					"--info-text": "var(--popover-foreground)",
+				} as React.CSSProperties
+			}
 			offset={20}
 			toastOptions={{
 				classNames: {

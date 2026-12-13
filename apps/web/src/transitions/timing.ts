@@ -8,7 +8,7 @@ import {
 
 /** Shown when a transition has nowhere to go. */
 export const NO_JOIN_MESSAGE =
-	"Transitions go between two clips. Put two clips next to each other on the main track first.";
+	"Transitions go between two clips. Put two clips next to each other on the same track first.";
 
 export const MIN_TRANSITION_SECONDS = 0.1;
 export const MAX_TRANSITION_SECONDS = 5;
@@ -208,6 +208,28 @@ export function findNearestJoin<TClip extends ClipLike>({
 			Math.abs(to.startTime - time) < Math.abs(nearest.time - time)
 		) {
 			nearest = { from, to, time: to.startTime };
+		}
+	}
+	return nearest;
+}
+
+/** The nearest join on any of the tracks. Earlier tracks win a tie. */
+export function findNearestJoinOnTracks<TClip extends ClipLike>({
+	tracks,
+	time,
+}: {
+	tracks: readonly { id: string; elements: readonly TClip[] }[];
+	time: number;
+}): { trackId: string; join: TrackCut<TClip> } | null {
+	let nearest: { trackId: string; join: TrackCut<TClip> } | null = null;
+	for (const { id, elements } of tracks) {
+		const join = findNearestJoin({ elements, time });
+		if (!join) continue;
+		if (
+			!nearest ||
+			Math.abs(join.time - time) < Math.abs(nearest.join.time - time)
+		) {
+			nearest = { trackId: id, join };
 		}
 	}
 	return nearest;

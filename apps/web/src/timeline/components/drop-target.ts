@@ -8,6 +8,7 @@ import {
 	type MediaTime,
 	roundMediaTime,
 	TICKS_PER_SECOND,
+	ZERO_MEDIA_TIME,
 } from "@/wasm";
 
 function findElementAtPosition({
@@ -43,7 +44,7 @@ function findElementAtPosition({
 	return { elementId: hit.id, trackId: track.id };
 }
 
-function getTrackAtY({
+export function getTrackAtY({
 	mouseY,
 	tracks,
 	verticalDragDirection,
@@ -161,6 +162,22 @@ export function computeDropTarget({
 		tracks: orderedTracks,
 		verticalDragDirection,
 	});
+
+	// A first clip that misses the empty main track still belongs on it.
+	if (
+		!trackAtMouse &&
+		!excludeElementId &&
+		(elementType === "video" || elementType === "image") &&
+		tracks.main.elements.length === 0
+	) {
+		return {
+			trackIndex: mainTrackIndex,
+			isNewTrack: false,
+			insertPosition: null,
+			xPosition: ZERO_MEDIA_TIME,
+			targetElement: EMPTY_TARGET_ELEMENT,
+		};
+	}
 
 	if (!trackAtMouse) {
 		const isAboveAllTracks = mouseY < 0;

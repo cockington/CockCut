@@ -16,6 +16,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { useEditor } from "@/editor/use-editor";
 import { type TimelineTrack, timelineTimeToPixels } from "@/timeline";
+import { getVideoTracks } from "@/timeline/video-tracks";
 import {
 	clampTransitionDuration,
 	type ElementTransition,
@@ -28,8 +29,7 @@ import {
 import { cn } from "@/utils/ui";
 import { mediaTimeFromSeconds, mediaTimeToSeconds } from "@/wasm";
 
-type MainTrack = Extract<TimelineTrack, { type: "video" }>;
-type MainClip = MainTrack["elements"][number];
+type VideoClip = Extract<TimelineTrack, { type: "video" }>["elements"][number];
 
 const MARKER_SIZE_PX = 18;
 /** Below this, clips are too narrow for an "add" button not to cover them. */
@@ -43,9 +43,12 @@ export function TransitionMarkers({
 	zoomLevel: number;
 }) {
 	// Follow live edits (trimming, the duration slider), not just saved state.
-	const previewMain = useEditor((e) => e.timeline.getPreviewTracks()?.main);
+	const previewTracks = useEditor((e) => e.timeline.getPreviewTracks());
 	if (track.type !== "video") return null;
-	const { elements } = previewMain?.id === track.id ? previewMain : track;
+	const previewTrack =
+		previewTracks &&
+		getVideoTracks({ tracks: previewTracks }).find(({ id }) => id === track.id);
+	const { elements } = previewTrack ?? track;
 
 	return getTrackCuts({ elements }).map((cut) => (
 		<CutMarker
@@ -62,7 +65,7 @@ function CutMarker({
 	trackId,
 	zoomLevel,
 }: {
-	cut: TrackCut<MainClip>;
+	cut: TrackCut<VideoClip>;
 	trackId: string;
 	zoomLevel: number;
 }) {
@@ -156,7 +159,7 @@ function TransitionEditor({
 }: {
 	name: string;
 	transition: ElementTransition;
-	cut: TrackCut<MainClip>;
+	cut: TrackCut<VideoClip>;
 	trackId: string;
 	onReplace: () => void;
 }) {
@@ -183,10 +186,13 @@ function TransitionEditor({
 		});
 
 	const applyToAll = () => {
-		const { main } = editor.scenes.getActiveScene().tracks;
+		const track = getVideoTracks({
+			tracks: editor.scenes.getActiveScene().tracks,
+		}).find(({ id }) => id === trackId);
+		if (!track) return;
 		editor.timeline.setTransitions({
 			trackId,
-			transitions: getTrackCuts({ elements: main.elements }).map(({ to }) => ({
+			transitions: getTrackCuts({ elements: track.elements }).map(({ to }) => ({
 				elementId: to.id,
 				transition,
 			})),

@@ -5,9 +5,10 @@ import { toast } from "sonner";
 import { DraggableItem } from "@/components/editor/panels/assets/draggable-item";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
 import { useEditor } from "@/editor/use-editor";
+import { getVideoTracks } from "@/timeline/video-tracks";
 import {
 	buildTransition,
-	findNearestJoin,
+	findNearestJoinOnTracks,
 	NO_JOIN_MESSAGE,
 	TRANSITION_CATEGORIES,
 	TRANSITIONS,
@@ -56,17 +57,19 @@ function TransitionItem({ transition }: { transition: TransitionDefinition }) {
 	const editor = useEditor();
 
 	const applyAtPlayhead = () => {
-		const { main } = editor.scenes.getActiveScene().tracks;
-		const cut = findNearestJoin({
-			elements: main.elements,
+		const nearest = findNearestJoinOnTracks({
+			tracks: getVideoTracks({
+				tracks: editor.scenes.getActiveScene().tracks,
+			}),
 			time: editor.playback.getCurrentTime(),
 		});
-		if (!cut) {
+		if (!nearest) {
 			toast.info(NO_JOIN_MESSAGE);
 			return;
 		}
 		editor.timeline.addTransition({
-			elementId: cut.to.id,
+			trackId: nearest.trackId,
+			elementId: nearest.join.to.id,
 			transition: buildTransition({ type: transition.type }),
 		});
 	};

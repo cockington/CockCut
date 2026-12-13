@@ -41,8 +41,9 @@ export function useTimelineDragDrop({
 		insertElement: (args) => editor.timeline.insertElement(args),
 		addClipEffect: (args) => editor.timeline.addClipEffect(args),
 		isSnappingEnabled: () => useTimelineStore.getState().snappingEnabled,
-		applyTransition: ({ elementId, transitionType }) =>
+		applyTransition: ({ trackId, elementId, transitionType }) =>
 			editor.timeline.addTransition({
+				trackId,
 				elementId,
 				transition: buildTransition({ type: transitionType }),
 			}),

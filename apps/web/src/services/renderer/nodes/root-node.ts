@@ -5,6 +5,7 @@ export type SceneTransition = {
 	fromClipId: string;
 	toClipId: string;
 	startTime: number;
+	cutTime: number;
 	endTime: number;
 };
 
@@ -18,12 +19,13 @@ export class RootNode extends BaseNode<RootNodeParams> {
 		return this.params.duration ?? 0;
 	}
 
-	getTransitionAt({ time }: { time: number }): SceneTransition | null {
+	/** Transitions playing at a time, the main track's first. */
+	getTransitionsAt({ time }: { time: number }): SceneTransition[] {
 		return (
-			this.params.transitions?.find(
+			this.params.transitions?.filter(
 				(transition) =>
 					time >= transition.startTime && time < transition.endTime,
-			) ?? null
+			) ?? []
 		);
 	}
 }

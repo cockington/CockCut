@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
 	assignDecoderLanes,
 	findNearestJoin,
+	findNearestJoinOnTracks,
 	getTrackCuts,
 	getTrackTransitions,
 	omitTransition,
@@ -142,5 +143,21 @@ describe("transition timing", () => {
 		}));
 		expect(getTrackCuts({ elements: next })).toHaveLength(2);
 		expect(getTrackTransitions({ elements: next })).toHaveLength(1);
+	});
+
+	test("finds a join on an upper track when the main track is empty", () => {
+		const upper = [
+			clip({ id: "a", start: 0, length: 5 }),
+			clip({ id: "b", start: 5, length: 8 }),
+		];
+		const nearest = findNearestJoinOnTracks({
+			tracks: [
+				{ id: "main", elements: [] },
+				{ id: "upper", elements: upper },
+			],
+			time: seconds(4),
+		});
+		expect(nearest?.trackId).toBe("upper");
+		expect(nearest?.join.to.id).toBe("b");
 	});
 });

@@ -1,4 +1,5 @@
 import type { SceneTracks, TimelineTrack, VideoTrack } from "@/timeline";
+import { getVideoTracks } from "@/timeline/video-tracks";
 import type { MediaAsset } from "@/media/types";
 import { RootNode } from "./nodes/root-node";
 import type { ClipPlacement } from "./nodes/visual-node";
@@ -36,14 +37,14 @@ function getVisibleSortedElements({ track }: { track: TimelineTrack }) {
 		});
 }
 
-type MainClip = VideoTrack["elements"][number];
+type VideoClip = VideoTrack["elements"][number];
 
 function buildClipPlacements({
 	track,
 	transitions,
 }: {
 	track: VideoTrack;
-	transitions: ActiveTransition<MainClip>[];
+	transitions: ActiveTransition<VideoClip>[];
 }): Map<string, ClipPlacement> {
 	const elements = track.elements
 		.filter((element) => !element.hidden)
@@ -277,19 +278,27 @@ export function buildScene({
 	background,
 	isPreview,
 }: BuildSceneParams) {
-	const transitions = tracks.main.hidden
-		? []
-		: getTrackTransitions({ elements: tracks.main.elements });
-	const placements = buildClipPlacements({ track: tracks.main, transitions });
+	const videoTracks = getVideoTracks({ tracks })
+		.filter((track) => !track.hidden)
+		.map((track) => ({
+			track,
+			transitions: getTrackTransitions({ elements: track.elements }),
+		}));
+	const placements = new Map(
+		videoTracks.flatMap((entry) => [...buildClipPlacements(entry)]),
+	);
 	const rootNode = new RootNode({
 		duration,
-		transitions: transitions.map(({ type, from, to, startTime, endTime }) => ({
-			type,
-			fromClipId: from.id,
-			toClipId: to.id,
-			startTime,
-			endTime,
-		})),
+		transitions: videoTracks.flatMap(({ transitions }) =>
+			transitions.map(({ type, from, to, startTime, time, endTime }) => ({
+				type,
+				fromClipId: from.id,
+				toClipId: to.id,
+				startTime,
+				cutTime: time,
+				endTime,
+			})),
+		),
 	});
 	const mediaMap = new Map(mediaAssets.map((m) => [m.id, m]));
 

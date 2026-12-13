@@ -41,14 +41,15 @@ export async function buildFrameDescriptor({
 	textures: TextureUploadDescriptor[];
 	transition: FrameTransitionDescriptor | null;
 }> {
-	const activeTransition =
-		node instanceof RootNode ? node.getTransitionAt({ time }) : null;
+	const [activeTransition, ...otherTransitions] =
+		node instanceof RootNode ? node.getTransitionsAt({ time }) : [];
 	if (node instanceof RootNode && activeTransition) {
 		return buildTransitionFrameDescriptor({
 			node,
 			renderer,
 			time,
 			transition: activeTransition,
+			otherTransitions,
 		});
 	}
 
@@ -92,19 +93,24 @@ function createFrame({
 
 /**
  * Splits the scene around a transition. Each side gets the backdrop plus its own
- * clip; whatever sits above the main track stays in `frame`, so titles and
- * overlays don't move with the transition.
+ * clip; whatever sits above that clip stays in `frame`, so titles and overlays
+ * don't move with the transition.
+ *
+ * Only one transition can play at a time. If tracks overlap theirs, the others
+ * switch clips at the cut.
  */
 async function buildTransitionFrameDescriptor({
 	node,
 	renderer,
 	time,
 	transition,
+	otherTransitions,
 }: {
 	node: RootNode;
 	renderer: CanvasRenderer;
 	time: number;
 	transition: SceneTransition;
+	otherTransitions: SceneTransition[];
 }): Promise<{
 	frame: FrameDescriptor;
 	textures: TextureUploadDescriptor[];
@@ -118,6 +124,11 @@ async function buildTransitionFrameDescriptor({
 			? child.params.placement?.clipId
 			: undefined,
 	);
+	const hiddenClipIds = new Set(
+		otherTransitions.map((other) =>
+			time < other.cutTime ? other.toClipId : other.fromClipId,
+		),
+	);
 	const lastClipIndex = Math.max(
 		clipIds.lastIndexOf(fromClipId),
 		clipIds.lastIndexOf(toClipId),
@@ -129,6 +140,8 @@ async function buildTransitionFrameDescriptor({
 	const textures = new Map<string, TextureUploadDescriptor>();
 
 	for (let index = 0; index < node.children.length; index++) {
+		const clipId = clipIds[index];
+		if (clipId && hiddenClipIds.has(clipId)) continue;
 		const items: FrameItemDescriptor[] = [];
 		await collectNode({
 			node: node.children[index],

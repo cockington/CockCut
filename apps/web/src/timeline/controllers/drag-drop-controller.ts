@@ -17,7 +17,8 @@ import {
 import { AddTrackCommand, InsertElementCommand } from "@/commands/timeline";
 import { BatchCommand } from "@/commands";
 import type { Command } from "@/commands/base-command";
-import { computeDropTarget } from "@/timeline/components/drop-target";
+import { computeDropTarget, getTrackAtY } from "@/timeline/components/drop-target";
+import { findSlotAfterClip, getVideoTracks } from "@/timeline/video-tracks";
 import { getElementEdgeSnapPoints } from "@/timeline/element-snap-source";
 import {
 	getTimelineSnapThresholdInTicks,
@@ -35,7 +36,7 @@ import type {
 import type { TimelineDragData } from "@/timeline/drag";
 import type { MediaAsset } from "@/media/types";
 import type { ProcessedMediaAsset } from "@/media/processing";
-import { findNearestJoin } from "@/transitions";
+import { findNearestJoinOnTracks } from "@/transitions";
 import {
 	mediaTime,
 	roundFrameTime,
@@ -72,6 +73,7 @@ export interface DragDropConfig {
 	}) => void;
 	isSnappingEnabled: () => boolean;
 	applyTransition: (args: {
+		trackId: string;
 		elementId: string;
 		transitionType: string;
 	}) => void;
@@ -131,7 +133,6 @@ function getTargetElementTypesForDrag({
 	dragData: ElementDragData;
 }): string[] | undefined {
 	if (dragData.type === "effect") return dragData.targetElementTypes;
-	if (dragData.type === "media") return dragData.targetElementTypes;
 	return undefined;
 }
 
@@ -229,7 +230,7 @@ export class DragDropController {
 
 		if (dragData.type === "transition") {
 			this.setOver({
-				dropTarget: this.getTransitionDropTarget({ mouseX: coords.mouseX }),
+				dropTarget: this.getTransitionDropTarget(coords),
 				elementType: null,
 			});
 			event.dataTransfer.dropEffect = "copy";
@@ -244,11 +245,15 @@ export class DragDropController {
 		const targetElementTypes = getTargetElementTypesForDrag({ dragData });
 
 		const sceneTracks = this.config.getSceneTracks();
-		const snappedStart = this.getSnappedStart({
-			mouseX: coords.mouseX,
-			duration,
-			tracks: sceneTracks,
-		});
+		const snappedStart =
+			(dragData.type === "media"
+				? this.getSlotAfterHoveredClip({ coords, duration, tracks: sceneTracks })
+				: null) ??
+			this.getSnappedStart({
+				mouseX: coords.mouseX,
+				duration,
+				tracks: sceneTracks,
+			});
 		const target = computeDropTarget({
 			elementType,
 			mouseX: coords.mouseX,
@@ -290,7 +295,15 @@ export class DragDropController {
 		const hasFiles = event.dataTransfer.files?.length > 0;
 		if (!dragData && !hasFiles) return;
 
-		const currentTarget = this.dropTarget;
+		// Transitions are aimed at the drop point itself: a stray dragleave just
+		// before the drop can have cleared the hover state.
+		const dropCoords =
+			dragData?.type === "transition"
+				? this.getMouseTimelineCoords({ event })
+				: null;
+		const currentTarget = dropCoords
+			? this.getTransitionDropTarget(dropCoords)
+			: this.dropTarget;
 		this.setIdle();
 
 		try {
@@ -358,6 +371,30 @@ export class DragDropController {
 		};
 	}
 
+	/** Dropping a clip on another one puts it right after, not on a new track. */
+	private getSlotAfterHoveredClip({
+		coords,
+		duration,
+		tracks,
+	}: {
+		coords: TimelineCoords;
+		duration: MediaTime;
+		tracks: SceneTracks;
+	}): MediaTime | null {
+		const ordered = orderedTracks({ sceneTracks: tracks });
+		const hovered = getTrackAtY({ mouseY: coords.mouseY, tracks: ordered });
+		const track = hovered && ordered[hovered.trackIndex];
+		if (track?.type !== "video") return null;
+		return findSlotAfterClip({
+			elements: track.elements,
+			time:
+				(coords.mouseX /
+					(BASE_TIMELINE_PIXELS_PER_SECOND * this.config.zoomLevel)) *
+				TICKS_PER_SECOND,
+			duration,
+		});
+	}
+
 	/** Where the dragged item would start if its nearer end snapped to a clip. */
 	private getSnappedStart({
 		mouseX,
@@ -400,27 +437,32 @@ export class DragDropController {
 			: null;
 	}
 
-	/** Goes to the closest join on the main track, wherever the pointer is. */
+	/** The closest join on the track under the pointer, or else on any track. */
 	private getTransitionDropTarget({
 		mouseX,
-	}: {
-		mouseX: number;
-	}): DropTarget | null {
-		const { main, overlay } = this.config.getSceneTracks();
+		mouseY,
+	}: TimelineCoords): DropTarget | null {
+		const sceneTracks = this.config.getSceneTracks();
+		const tracks = orderedTracks({ sceneTracks });
+		const videoTracks = getVideoTracks({ tracks: sceneTracks });
 		const pointerTime =
 			(mouseX / (BASE_TIMELINE_PIXELS_PER_SECOND * this.config.zoomLevel)) *
 			TICKS_PER_SECOND;
-		const cut = findNearestJoin({
-			elements: main.elements,
-			time: pointerTime,
-		});
-		if (!cut) return null;
+		const hovered = getTrackAtY({ mouseY, tracks });
+		const hoveredId = hovered && tracks[hovered.trackIndex].id;
+		const nearest =
+			findNearestJoinOnTracks({
+				tracks: videoTracks.filter((track) => track.id === hoveredId),
+				time: pointerTime,
+			}) ?? findNearestJoinOnTracks({ tracks: videoTracks, time: pointerTime });
+		if (!nearest) return null;
+		const { trackId, join } = nearest;
 		return {
-			trackIndex: overlay.length,
+			trackIndex: tracks.findIndex((track) => track.id === trackId),
 			isNewTrack: false,
 			insertPosition: null,
-			xPosition: cut.time,
-			targetElement: { trackId: main.id, elementId: cut.to.id },
+			xPosition: join.time,
+			targetElement: { trackId, elementId: join.to.id },
 		};
 	}
 
@@ -486,7 +528,7 @@ export class DragDropController {
 			case "transition":
 				if (target.targetElement) {
 					this.config.applyTransition({
-						elementId: target.targetElement.elementId,
+						...target.targetElement,
 						transitionType: dragData.transitionType,
 					});
 				}
@@ -549,11 +591,6 @@ export class DragDropController {
 		target: DropTarget;
 		dragData: Extract<TimelineDragData, { type: "media" }>;
 	}): void {
-		if (target.targetElement) {
-			// Replace media source — not yet implemented
-			return;
-		}
-
 		const mediaAsset = this.config
 			.getMediaAssets()
 			.find((asset) => asset.id === dragData.id);

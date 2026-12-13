@@ -32,7 +32,6 @@ interface TimelineTrackContentProps {
 	onTrackMouseUp?: (event: React.MouseEvent) => void;
 	shouldIgnoreClick?: () => boolean;
 	targetElementId?: string | null;
-	isMainTrack?: boolean;
 }
 
 export function TimelineTrackContent({
@@ -46,7 +45,6 @@ export function TimelineTrackContent({
 	onTrackMouseUp,
 	shouldIgnoreClick,
 	targetElementId = null,
-	isMainTrack = false,
 }: TimelineTrackContentProps) {
 	const { isElementSelected } = useElementSelection();
 
@@ -111,7 +109,7 @@ export function TimelineTrackContent({
 						);
 					})
 				)}
-				{isMainTrack && dragView.kind !== "dragging" && (
+				{dragView.kind !== "dragging" && (
 					<TransitionMarkers track={track} zoomLevel={zoomLevel} />
 				)}
 			</div>

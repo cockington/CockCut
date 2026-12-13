@@ -31,7 +31,6 @@ import { resolveAnimationTarget } from "@/timeline/animation-targets";
 import { BatchCommand } from "@/commands";
 import {
 	type ElementTransition,
-	omitTransition,
 	planTransition,
 	pruneOrphanTransitions,
 } from "@/transitions";
@@ -64,13 +63,14 @@ import {
 	RemoveEffectParamKeyframeCommand,
 	ToggleSourceAudioSeparationCommand,
 } from "@/commands/timeline";
+import { getVideoTracks } from "@/timeline/video-tracks";
 import type { InsertElementParams } from "@/commands/timeline/element/insert-element";
 import type {
 	PlannedElementMove,
 	PlannedTrackCreation,
 } from "@/timeline/group-move";
 
-/** Transitions live on the main track; a clip that leaves it loses its own. */
+/** Drops transitions whose two clips no longer touch. */
 function withoutOrphanTransitions({
 	tracks,
 }: {
@@ -83,11 +83,10 @@ function withoutOrphanTransitions({
 			elements: pruneOrphanTransitions({ elements: tracks.main.elements }),
 		},
 		overlay: tracks.overlay.map((track) =>
-			track.type === "video" &&
-			track.elements.some((element) => element.transitionIn)
+			track.type === "video"
 				? {
 						...track,
-						elements: track.elements.map(omitTransition),
+						elements: pruneOrphanTransitions({ elements: track.elements }),
 					}
 				: track,
 		),
@@ -327,21 +326,26 @@ export class TimelineManager {
 		}
 	}
 
-	/** Adds a transition before a main-track clip, closing any gap there. */
+	/** Adds a transition before a clip, closing any gap there. */
 	addTransition({
+		trackId,
 		elementId,
 		transition,
 	}: {
+		trackId: string;
 		elementId: string;
 		transition: ElementTransition;
 	}): void {
-		const { main } = this.editor.scenes.getActiveScene().tracks;
+		const track = getVideoTracks({
+			tracks: this.editor.scenes.getActiveScene().tracks,
+		}).find(({ id }) => id === trackId);
+		if (!track) return;
 		this.updateElements({
 			updates: planTransition({
-				elements: main.elements,
+				elements: track.elements,
 				elementId,
 				transition,
-			}).map((update) => ({ trackId: main.id, ...update })),
+			}).map((update) => ({ trackId, ...update })),
 		});
 	}
 
