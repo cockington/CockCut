@@ -12,7 +12,10 @@ import { storageService } from "@/services/storage/service";
 import { toast } from "sonner";
 import { generateUUID } from "@/utils/id";
 import { UpdateProjectSettingsCommand } from "@/commands/project";
-import { DEFAULT_BACKGROUND_COLOR } from "@/background/color";
+import {
+	DEFAULT_BACKGROUND_COLOR,
+	getOpaqueBackground,
+} from "@/background/color";
 import { DEFAULT_CANVAS_SIZE } from "@/canvas/sizes";
 import { DEFAULT_FPS } from "@/fps/defaults";
 import { buildDefaultScene, getProjectDurationFromScenes } from "@/timeline/scenes";
@@ -660,7 +663,7 @@ export class ProjectManager {
 			mediaAssets,
 			duration: duration || 1,
 			canvasSize,
-			background,
+			background: getOpaqueBackground({ background }),
 		});
 
 		const renderer = new CanvasRenderer({

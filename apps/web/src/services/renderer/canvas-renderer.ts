@@ -18,7 +18,7 @@ import {
 	getShaderProgress,
 } from "@/clip-animations/renderer";
 import { gradeRenderer } from "@/color/renderer";
-import { transitionRenderer } from "@/transitions/renderer";
+import { alphaMerger, transitionRenderer } from "@/transitions/renderer";
 import { wasmCompositor } from "./compositor/wasm-compositor";
 import { resolveRenderTree } from "./resolve";
 import {
@@ -270,22 +270,46 @@ export class CanvasRenderer {
 		const { width, height } = this;
 		const { type, progress, from, to } = transition;
 		try {
-			wasmCompositor.render(this.applyGrades(from));
-			transitionRenderer.setSource({
-				side: "from",
-				source: wasmCompositor.getCanvas(),
-			});
-			wasmCompositor.render(this.applyGrades(to));
-			transitionRenderer.setSource({
-				side: "to",
-				source: wasmCompositor.getCanvas(),
-			});
-			const output = transitionRenderer.render({
-				key: type,
-				progress,
-				width,
-				height,
-			});
+			const blendOver = ({ shade }: { shade: number }) => {
+				for (const [side, part] of [
+					["from", from],
+					["to", to],
+				] as const) {
+					wasmCompositor.render(
+						this.applyGrades({
+							...part,
+							clear: { color: [shade, shade, shade, 1] },
+						}),
+					);
+					transitionRenderer.setSource({
+						side,
+						source: wasmCompositor.getCanvas(),
+					});
+				}
+				return transitionRenderer.render({
+					key: type,
+					progress,
+					width,
+					height,
+				});
+			};
+			const isTransparent = frame.clear.color[3] === 0;
+			let output = blendOver({ shade: 0 });
+			if (isTransparent) {
+				// Transitions only know opaque pictures. Like for animations, the
+				// difference between black and white behind them gives the alpha.
+				alphaMerger.setSource({ side: "from", source: output });
+				alphaMerger.setSource({
+					side: "to",
+					source: blendOver({ shade: 1 }),
+				});
+				output = alphaMerger.render({
+					key: "merge",
+					progress: 0,
+					width,
+					height,
+				});
+			}
 			this.syncBlendedTexture({ id: TRANSITION_TEXTURE_ID, output });
 		} catch (error) {
 			// No WebGL2, or a project using a transition this build doesn't have:

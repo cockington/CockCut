@@ -13,7 +13,12 @@ import {
 	BACKGROUND_BLUR_INTENSITY_PRESETS,
 	DEFAULT_BACKGROUND_BLUR_INTENSITY,
 } from "@/background/blur";
-import { DEFAULT_BACKGROUND_COLOR } from "@/background/color";
+import {
+	isTransparentBackground,
+	OPAQUE_BACKGROUND_COLOR,
+	TRANSPARENCY_PATTERN,
+	TRANSPARENT_BACKGROUND,
+} from "@/background/color";
 import { patternCraftGradients } from "@/data/colors/pattern-craft";
 import { colors } from "@/data/colors/solid";
 import { syntaxUIGradients } from "@/data/colors/syntax-ui";
@@ -219,7 +224,11 @@ export function BackgroundContent() {
 	);
 
 	const isBlurBackground = activeProject.settings.background.type === "blur";
-	const isColorBackground = activeProject.settings.background.type === "color";
+	const isTransparent = isTransparentBackground({
+		background: activeProject.settings.background,
+	});
+	const isColorBackground =
+		activeProject.settings.background.type === "color" && !isTransparent;
 
 	const currentBlurIntensity = isBlurBackground
 		? (activeProject.settings.background as { blurIntensity: number })
@@ -228,7 +237,7 @@ export function BackgroundContent() {
 
 	const currentBackgroundColor = isColorBackground
 		? (activeProject.settings.background as { color: string }).color
-		: DEFAULT_BACKGROUND_COLOR;
+		: OPAQUE_BACKGROUND_COLOR;
 
 	const hasPresetColorMatch = colors.some(
 		(color) => color.toLowerCase() === currentBackgroundColor.toLowerCase(),
@@ -256,6 +265,28 @@ export function BackgroundContent() {
 
 	return (
 		<div className="flex flex-col">
+			<Section showTopBorder={false}>
+				<SectionHeader>
+					<SectionTitle>Transparent</SectionTitle>
+				</SectionHeader>
+				<SectionContent className="flex items-center gap-3">
+					<button
+						type="button"
+						className={cn(
+							"border-foreground/15 hover:border-primary size-20 shrink-0 cursor-pointer rounded-sm border",
+							isTransparent && "border-primary border-2",
+						)}
+						style={{ background: TRANSPARENCY_PATTERN }}
+						onClick={() => void commitBackgroundColor(TRANSPARENT_BACKGROUND)}
+						aria-label="Transparent background"
+						aria-pressed={isTransparent}
+					/>
+					<p className="text-muted-foreground text-xs">
+						Empty parts stay see-through in a WebM or a snapshot. In an MP4
+						they come out black.
+					</p>
+				</SectionContent>
+			</Section>
 			<Section
 				collapsible
 				defaultOpen={true}

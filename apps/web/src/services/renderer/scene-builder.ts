@@ -14,6 +14,7 @@ import { EffectLayerNode } from "./nodes/effect-layer-node";
 import type { AnyBaseNode } from "./nodes/base-node";
 import type { TBackground, TCanvasSize } from "@/project/types";
 import { DEFAULT_BACKGROUND_BLUR_INTENSITY } from "@/background/blur";
+import { isTransparentBackground } from "@/background/color";
 import {
 	assignDecoderLanes,
 	getTrackTransitions,
@@ -295,8 +296,10 @@ export function buildScene({
 	const placements = new Map(
 		videoTracks.flatMap((entry) => [...buildClipPlacements(entry)]),
 	);
+	const isTransparent = isTransparentBackground({ background });
 	const rootNode = new RootNode({
 		duration,
+		isTransparent,
 		transitions: videoTracks.flatMap(({ transitions }) =>
 			transitions.map(({ type, from, to, startTime, time, endTime }) => ({
 				type,
@@ -336,10 +339,7 @@ export function buildScene({
 		for (const node of blurNodes) {
 			rootNode.add(node);
 		}
-	} else if (
-		background.type === "color" &&
-		background.color !== "transparent"
-	) {
+	} else if (!isTransparent) {
 		rootNode.add(new ColorNode({ color: background.color }));
 	}
 

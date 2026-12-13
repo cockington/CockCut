@@ -1,3 +1,4 @@
+import { getOpaqueBackground } from "@/background/color";
 import type { EditorCore } from "@/core";
 import type { RootNode } from "@/services/renderer/nodes/root-node";
 import type { ExportOptions, ExportResult } from "@/export";
@@ -181,7 +182,13 @@ export class RendererManager {
 				mediaAssets,
 				duration,
 				canvasSize,
-				background: activeProject.settings.background,
+				// MP4 has no transparency.
+				background:
+					format === "webm"
+						? activeProject.settings.background
+						: getOpaqueBackground({
+								background: activeProject.settings.background,
+							}),
 			});
 
 			const exporter = new SceneExporter({

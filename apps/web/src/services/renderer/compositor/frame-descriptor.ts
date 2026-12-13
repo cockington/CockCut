@@ -83,7 +83,12 @@ export async function buildFrameDescriptor({
 	incrementCounter({ name: "frameTextures", by: textures.size });
 
 	return {
-		frame: createFrame({ renderer, items }),
+		frame: createFrame({
+			renderer,
+			items,
+			isTransparent:
+				node instanceof RootNode && node.params.isTransparent === true,
+		}),
 		textures: [...textures.values()],
 		transition: null,
 		animations,
@@ -93,15 +98,17 @@ export async function buildFrameDescriptor({
 function createFrame({
 	renderer,
 	items,
+	isTransparent,
 }: {
 	renderer: CanvasRenderer;
 	items: FrameItemDescriptor[];
+	isTransparent: boolean;
 }): FrameDescriptor {
 	return {
 		width: renderer.width,
 		height: renderer.height,
 		clear: {
-			color: [0, 0, 0, 1],
+			color: [0, 0, 0, isTransparent ? 0 : 1],
 		},
 		items,
 	};
@@ -134,6 +141,7 @@ async function buildTransitionFrameDescriptor({
 	animations: FrameAnimationDescriptor[];
 }> {
 	const { fromClipId, toClipId, startTime, endTime, type } = transition;
+	const isTransparent = node.params.isTransparent === true;
 	const clipIds = node.children.map((child) =>
 		child instanceof VideoNode ||
 		child instanceof ImageNode ||
@@ -185,13 +193,13 @@ async function buildTransitionFrameDescriptor({
 	incrementCounter({ name: "frameTextures", by: textures.size });
 
 	return {
-		frame: createFrame({ renderer, items: aboveItems }),
+		frame: createFrame({ renderer, items: aboveItems, isTransparent }),
 		textures: [...textures.values()],
 		transition: {
 			type,
 			progress: (time - startTime) / (endTime - startTime),
-			from: createFrame({ renderer, items: fromItems }),
-			to: createFrame({ renderer, items: toItems }),
+			from: createFrame({ renderer, items: fromItems, isTransparent }),
+			to: createFrame({ renderer, items: toItems, isTransparent }),
 		},
 		animations,
 	};

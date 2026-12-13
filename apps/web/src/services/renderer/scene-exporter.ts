@@ -102,6 +102,10 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		const videoSource = new CanvasSource(this.renderer.getOutputCanvas(), {
 			codec: this.format === "webm" ? "vp9" : "avc",
 			bitrate: qualityMap[this.quality],
+			alpha:
+				this.format === "webm" && rootNode.params.isTransparent
+					? "keep"
+					: "discard",
 		});
 
 		output.addVideoTrack(videoSource, { frameRate: fpsFloat });

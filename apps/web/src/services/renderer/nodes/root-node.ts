@@ -12,6 +12,8 @@ export type SceneTransition = {
 export type RootNodeParams = {
 	duration: number;
 	transitions?: SceneTransition[];
+	/** Keeps the empty parts see-through instead of filling them with black. */
+	isTransparent?: boolean;
 };
 
 export class RootNode extends BaseNode<RootNodeParams> {

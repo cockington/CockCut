@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useDeepCompareEffect from "use-deep-compare-effect";
+import {
+	isTransparentBackground,
+	TRANSPARENCY_PATTERN,
+} from "@/background/color";
 import { useEditor } from "@/editor/use-editor";
 import { useRafLoop } from "@/hooks/use-raf-loop";
 import { useContainerSize } from "@/hooks/use-container-size";
@@ -304,7 +308,7 @@ function PreviewCanvas({
 	return (
 		<PreviewViewportProvider value={viewport}>
 			<div className="flex size-full min-h-0 min-w-0 flex-col">
-				<div className="flex min-h-0 min-w-0 flex-1 p-2 pb-0">
+				<div className="flex min-h-0 min-w-0 flex-1 rounded-t-sm bg-[#161616] p-2">
 					<ContextMenu>
 						<ContextMenuTrigger asChild>
 							<div
@@ -313,7 +317,7 @@ function PreviewCanvas({
 							>
 							<div
 								ref={canvasMountRef}
-								className="absolute block border"
+								className="absolute block"
 								style={{
 									left: viewport.sceneLeft,
 									top: viewport.sceneTop,
@@ -322,7 +326,11 @@ function PreviewCanvas({
 									background:
 										activeProject.settings.background.type === "blur"
 											? "transparent"
-											: activeProject?.settings.background.color,
+											: isTransparentBackground({
+														background: activeProject.settings.background,
+													})
+												? TRANSPARENCY_PATTERN
+												: activeProject.settings.background.color,
 								}}
 							/>
 								<PreviewOverlayLayer

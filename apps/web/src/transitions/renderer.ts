@@ -220,3 +220,20 @@ export const createTransitionRenderer = () =>
 	new FrameBlender({ buildShader: buildTransitionShader });
 
 export const transitionRenderer = createTransitionRenderer();
+
+/** Turns the same picture over black ("from") and over white ("to") into one with alpha. */
+export const alphaMerger = new FrameBlender({
+	hasAlpha: true,
+	buildShader: () => `#version 300 es
+precision highp float;
+in vec2 v_uv;
+out vec4 outColor;
+uniform sampler2D u_from;
+uniform sampler2D u_to;
+void main() {
+	vec3 dark = texture(u_from, v_uv).rgb;
+	vec3 light = texture(u_to, v_uv).rgb;
+	float alpha = 1.0 - clamp(dot(light - dark, vec3(1.0 / 3.0)), 0.0, 1.0);
+	outColor = vec4(dark, max(alpha, max(dark.r, max(dark.g, dark.b))));
+}`,
+});

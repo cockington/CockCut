@@ -40,6 +40,34 @@ type ExternalCacheEntry = {
 	height: number;
 };
 
+/** The part of GPUCanvasContext used here; TypeScript's DOM types don't have it. */
+interface WebGpuContext {
+	getConfiguration: () => object | null;
+	configure: (configuration: object) => void;
+}
+
+function isWebGpuContext(context: unknown): context is WebGpuContext {
+	return (
+		typeof context === "object" &&
+		context !== null &&
+		"getConfiguration" in context &&
+		"configure" in context
+	);
+}
+
+/**
+ * The compositor's frames carry alpha, but it sets its canvas up as opaque, both
+ * at the start and on a resize. Without WebGPU the canvas stays opaque, and empty
+ * parts look black as they always did.
+ */
+function allowTransparency({ canvas }: { canvas: HTMLCanvasElement }) {
+	const context: unknown = canvas.getContext("webgpu");
+	if (!isWebGpuContext(context)) return;
+	const configuration = context.getConfiguration();
+	if (!configuration) return;
+	context.configure({ ...configuration, alphaMode: "premultiplied" });
+}
+
 class WasmCompositor {
 	private canvas: HTMLCanvasElement | null = null;
 	private initializedSize: { width: number; height: number } | null = null;
@@ -52,6 +80,7 @@ class WasmCompositor {
 			initCompositor(width, height);
 			this.canvas = getCompositorCanvas();
 			this.initializedSize = { width, height };
+			allowTransparency({ canvas: this.canvas });
 			return;
 		}
 
@@ -63,6 +92,7 @@ class WasmCompositor {
 			resizeCompositor(width, height);
 			this.shownBy = null;
 			this.initializedSize = { width, height };
+			allowTransparency({ canvas: this.canvas });
 		}
 	}
 
