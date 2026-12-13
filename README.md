@@ -1,20 +1,20 @@
-# OpenCut (Legacy)
+# cockcut
 
-This is the original OpenCut codebase. It's archived and no longer maintained.
+A free video editor that runs in your browser, with CapCut-style transitions.
 
-The rewrite is happening at [opencut-app/opencut](https://github.com/opencut-app/opencut).
+cockcut is a fork of [OpenCut Classic](https://github.com/OpenCut-app/opencut-classic), the original OpenCut editor, which is archived upstream. It isn't affiliated with or endorsed by OpenCut or CapCut.
 
-## Sponsors
+## Transitions
 
-Thanks to [Vercel](https://vercel.com?utm_source=github-opencut&utm_campaign=oss) and [fal.ai](https://fal.ai?utm_source=github-opencut&utm_campaign=oss) for their support of open-source software.
+Open the Transitions tab, then click **+** on a transition to put it on the cut nearest the playhead, or drag it onto a cut. Click a transition on the timeline to change its length, replace it, apply it to every cut, or remove it.
 
-<a href="https://vercel.com/oss">
-  <img alt="Vercel OSS Program" src="https://vercel.com/oss/program-badge.svg" />
-</a>
+- **Basic**: Mix, Black Fade, Blur, Wipe
+- **Camera**: Pull In, Pull Out, Whip Left, Whip Right, Whip Up, Whip Down, Spin, Shake
+- **Light**: Floodlight, Glare, White Flash, Film Burn
+- **Glitch**: TV Scrub, Glitch, RGB Split
+- **Mask**: Paper Ball, Tearing Paper, Clouds, Iris
 
-<a href="https://fal.ai">
-  <img alt="Powered by fal.ai" src="https://img.shields.io/badge/Powered%20by-fal.ai-000000?style=flat&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJMMTMuMDkgOC4yNkwyMCAxMEwxMy4wOSAxNS43NEwxMiAyMkwxMC45MSAxNS43NEw0IDEwTDEwLjkxIDguMjZMMTIgMloiIGZpbGw9IndoaXRlIi8+Cjwvc3ZnPgo=" />
-</a>
+They work between clips on the main track. The shaders are in `apps/web/src/transitions/definitions.ts`; add an entry there to make a new one.
 
 ## Why?
 
