@@ -4,6 +4,16 @@ import { useCommittedRef } from "@/hooks/use-committed-ref";
 import { toast } from "sonner";
 import { useTimelineStore } from "@/timeline/timeline-store";
 import { buildClipAnimation, NO_CLIP_MESSAGE } from "@/clip-animations";
+import { loadFonts } from "@/fonts/google-fonts";
+import { buildTextAnimation } from "@/text-styles/animations";
+import { applyEffect } from "@/text-styles/edit";
+import {
+	buildTemplateDraft,
+	getTemplateFonts,
+	getTextEffect,
+	getTextTemplate,
+} from "@/text-styles/presets";
+import { getTextTracks } from "@/text-styles/targets";
 import { buildTransition, NO_JOIN_MESSAGE } from "@/transitions";
 import {
 	DragDropController,
@@ -56,6 +66,39 @@ export function useTimelineDragDrop({
 				animation: buildClipAnimation({ side, type: animationType }),
 			}),
 		rejectAnimation: () => toast.info(NO_CLIP_MESSAGE),
+		applyTextEffect: ({ trackId, elementId, effectType }) => {
+			const effect = getTextEffect(effectType)?.look;
+			const element = getTextTracks({
+				tracks: editor.scenes.getActiveScene().tracks,
+			})
+				.flatMap((track) => track.elements)
+				.find(({ id }) => id === elementId);
+			if (!effect || !element) return;
+			editor.timeline.updateElements({
+				updates: [
+					{
+						trackId,
+						elementId,
+						patch: { look: applyEffect({ look: element.look, effect }) },
+					},
+				],
+			});
+		},
+		applyTextAnimation: ({ trackId, elementId, side, animationType }) =>
+			editor.timeline.setTextAnimation({
+				texts: [{ trackId, elementId }],
+				side,
+				animation: buildTextAnimation({ side, type: animationType }),
+			}),
+		rejectTextStyle: () =>
+			toast.info("That goes on a text. Add one to the timeline first."),
+		buildTemplate: async ({ templateType }) => {
+			const template = getTextTemplate(templateType);
+			if (!template) throw new Error(`Unknown template '${templateType}'`);
+			await loadFonts({ families: getTemplateFonts(template) });
+			const { canvasSize } = editor.project.getActive().settings;
+			return buildTemplateDraft({ template, canvasSize });
+		},
 	};
 	const configRef = useCommittedRef(config);
 	const [controller] = useState(() => new DragDropController({ configRef }));

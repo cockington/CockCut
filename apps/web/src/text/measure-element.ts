@@ -3,6 +3,14 @@ import { DEFAULTS } from "@/timeline/defaults";
 import type { TextElement } from "@/timeline";
 import type { TextBackground } from "@/text/background";
 import { resolveNumberAtTime } from "@/animation/values";
+import { getStyledRect } from "@/text-styles/boxes";
+import {
+	getStyledBlock,
+	layoutStyledText,
+	type StyledLayout,
+	unionRects,
+} from "@/text-styles/layout";
+import { isStyledText } from "@/text-styles/timing";
 import {
 	getTextVisualRect,
 } from "./layout";
@@ -27,6 +35,8 @@ export interface ResolvedTextBackground extends TextBackground {
 export interface MeasuredTextElement extends MeasuredTextLayout {
 	resolvedBackground: ResolvedTextBackground;
 	visualRect: { left: number; top: number; width: number; height: number };
+	/** Only for texts with a look or an animation. */
+	styled?: StyledLayout;
 }
 
 let textMeasurementContext:
@@ -74,11 +84,21 @@ export function measureTextElement({
 	ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 }): MeasuredTextElement {
 	const text = buildTextLayoutParamsFromElement({ element });
-	const measuredLayout = measureTextLayout({
+	const plainLayout = measureTextLayout({
 		text,
 		canvasHeight,
 		ctx,
 	});
+	const { look = {} } = element;
+	const styled = isStyledText(element)
+		? layoutStyledText({ text, look, canvasHeight, ctx })
+		: undefined;
+	const measuredLayout = styled
+		? {
+				...plainLayout,
+				block: getStyledBlock({ layout: styled, plain: plainLayout }),
+			}
+		: plainLayout;
 
 	const bg = buildTextBackgroundFromElement({ element });
 	const resolvedBackground: ResolvedTextBackground = {
@@ -115,7 +135,7 @@ export function measureTextElement({
 		}),
 	};
 
-	const visualRect = getTextVisualRect({
+	const textRect = getTextVisualRect({
 		textAlign: text.textAlign,
 		block: measuredLayout.block,
 		background: resolvedBackground,
@@ -125,7 +145,15 @@ export function measureTextElement({
 	return {
 		...measuredLayout,
 		resolvedBackground,
-		visualRect,
+		visualRect: styled
+			? unionRects({
+					rects: [
+						textRect,
+						getStyledRect({ boxes: look.boxes ?? [], layout: styled }),
+					],
+				})
+			: textRect,
+		styled,
 	};
 }
 

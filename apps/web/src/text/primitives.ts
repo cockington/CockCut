@@ -153,12 +153,39 @@ export function drawMeasuredTextLayout({
 	backgroundColor?: string;
 	textBaseline?: CanvasTextBaseline;
 }): void {
+	drawTextBackground({ ctx, layout, background, backgroundColor });
 	ctx.font = layout.fontString;
 	ctx.textAlign = layout.textAlign;
 	ctx.textBaseline = textBaseline;
 	ctx.fillStyle = textColor;
 	setCanvasLetterSpacing({ ctx, letterSpacingPx: layout.letterSpacing });
 
+	for (let index = 0; index < layout.lines.length; index++) {
+		const lineY = index * layout.lineHeightPx - layout.block.visualCenterOffset;
+		ctx.fillText(layout.lines[index], 0, lineY);
+		drawTextDecoration({
+			ctx,
+			textDecoration: layout.textDecoration,
+			lineWidth: layout.lineMetrics[index].width,
+			lineY,
+			metrics: layout.lineMetrics[index],
+			scaledFontSize: layout.scaledFontSize,
+			textAlign: layout.textAlign,
+		});
+	}
+}
+
+export function drawTextBackground({
+	ctx,
+	layout,
+	background,
+	backgroundColor,
+}: {
+	ctx: TextCanvasContext;
+	layout: MeasuredTextLayout;
+	background?: ResolvedTextBackgroundLike | null;
+	backgroundColor?: string;
+}): void {
 	if (
 		background?.enabled &&
 		backgroundColor &&
@@ -193,22 +220,7 @@ export function drawMeasuredTextLayout({
 				radius,
 			);
 			ctx.fill();
-			ctx.fillStyle = textColor;
 		}
-	}
-
-	for (let index = 0; index < layout.lines.length; index++) {
-		const lineY = index * layout.lineHeightPx - layout.block.visualCenterOffset;
-		ctx.fillText(layout.lines[index], 0, lineY);
-		drawTextDecoration({
-			ctx,
-			textDecoration: layout.textDecoration,
-			lineWidth: layout.lineMetrics[index].width,
-			lineY,
-			metrics: layout.lineMetrics[index],
-			scaledFontSize: layout.scaledFontSize,
-			textAlign: layout.textAlign,
-		});
 	}
 }
 

@@ -1,3 +1,6 @@
+import type { ElementRef } from "@/timeline/types";
+import type { TextAnimationSide } from "@/text-styles/motion";
+import { TEXT_ANIMATION_FIELDS } from "@/text-styles/timing";
 import type { EditorCore } from "@/core";
 import type { ElementBounds } from "@/preview/element-bounds";
 import type { ParamValues } from "@/params";
@@ -389,6 +392,24 @@ export class TimelineManager {
 				trackId,
 				elementId,
 				patch: { [ANIMATION_FIELDS[side]]: animation ?? undefined },
+			})),
+		});
+	}
+
+	/** Pass `null` to remove the animation on that side of the texts. */
+	setTextAnimation({
+		texts,
+		side,
+		animation,
+	}: {
+		texts: ElementRef[];
+		side: TextAnimationSide;
+		animation: ClipAnimation | null;
+	}): void {
+		this.updateElements({
+			updates: texts.map((ref) => ({
+				...ref,
+				patch: { [TEXT_ANIMATION_FIELDS[side]]: animation ?? undefined },
 			})),
 		});
 	}

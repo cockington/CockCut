@@ -14,6 +14,7 @@ import {
 import { ImageNode } from "../nodes/image-node";
 import { RootNode, type SceneTransition } from "../nodes/root-node";
 import { StickerNode } from "../nodes/sticker-node";
+import { getTextAnimationDefinition } from "@/text-styles/animations";
 import { renderTextToContext, TextNode } from "../nodes/text-node";
 import { VideoNode } from "../nodes/video-node";
 import type { ResolvedVisualSourceNodeState } from "../nodes/visual-node";
@@ -325,6 +326,7 @@ async function collectNode({
 			path,
 			items,
 			textures,
+			animations,
 		});
 	}
 }
@@ -433,12 +435,14 @@ function collectTextNode({
 	path,
 	items,
 	textures,
+	animations,
 }: {
 	node: TextNode;
 	renderer: CanvasRenderer;
 	path: string;
 	items: FrameItemDescriptor[];
 	textures: Map<string, TextureUploadDescriptor>;
+	animations: FrameAnimationDescriptor[];
 }) {
 	if (!node.resolved) {
 		return;
@@ -464,7 +468,7 @@ function collectTextNode({
 			renderTextToContext({ node, ctx });
 		},
 	});
-	items.push({
+	const layer: FrameItemDescriptor = {
 		type: "layer",
 		textureId,
 		transform: fullCanvasTransform(renderer),
@@ -472,7 +476,28 @@ function collectTextNode({
 		blendMode: node.params.blendMode ?? "normal",
 		effectPassGroups: node.resolved.effectPasses,
 		mask: null,
-	});
+	};
+
+	for (const { side, type, clock } of node.resolved.textAnimations) {
+		const overlay = getTextAnimationDefinition({ side, type })?.overlay;
+		if (!overlay) continue;
+		const animatedTextureId = `${path}:animated`;
+		animations.push({
+			side: overlay.side,
+			type: overlay.type,
+			progress: overlay.side === "in" ? clock.progress : 1 - clock.progress,
+			textureId: animatedTextureId,
+			items: [layer],
+		});
+		items.push({
+			...layer,
+			textureId: animatedTextureId,
+			opacity: 1,
+			effectPassGroups: [],
+		});
+		return;
+	}
+	items.push(layer);
 }
 
 function computeVisualTransform({

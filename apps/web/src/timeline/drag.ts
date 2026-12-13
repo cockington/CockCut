@@ -1,4 +1,5 @@
 import type { AnimationSide } from "@/clip-animations/types";
+import type { TextAnimationSide } from "@/text-styles/motion";
 import type { MaskableElement, VisualElement } from "./types";
 import type { ParamValues } from "@/params";
 
@@ -16,6 +17,8 @@ export interface MediaDragData extends BaseDragData {
 export interface TextDragData extends BaseDragData {
 	type: "text";
 	content: string;
+	/** A ready-made text, whose content is only for show here. */
+	templateType?: string;
 }
 
 export interface StickerDragData extends BaseDragData {
@@ -46,6 +49,17 @@ export interface AnimationDragData extends BaseDragData {
 	animationType: string;
 }
 
+export interface TextEffectDragData extends BaseDragData {
+	type: "text-effect";
+	effectType: string;
+}
+
+export interface TextAnimationDragData extends BaseDragData {
+	type: "text-animation";
+	side: TextAnimationSide;
+	animationType: string;
+}
+
 export type TimelineDragData =
 	| MediaDragData
 	| TextDragData
@@ -53,4 +67,6 @@ export type TimelineDragData =
 	| GraphicDragData
 	| EffectDragData
 	| TransitionDragData
-	| AnimationDragData;
+	| AnimationDragData
+	| TextEffectDragData
+	| TextAnimationDragData;

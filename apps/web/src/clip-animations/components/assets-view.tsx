@@ -17,6 +17,7 @@ import type { EditorCore } from "@/core";
 import { useEditor } from "@/editor/use-editor";
 import type { ElementRef } from "@/timeline";
 import { getVideoTracks } from "@/timeline/video-tracks";
+import { TRANSITION_CATEGORIES } from "@/transitions";
 import {
 	LookGallery,
 	LookThumbnail,
@@ -39,6 +40,7 @@ export function AnimationsView() {
 		<LookGallery
 			key={side}
 			noun="animations"
+			categories={TRANSITION_CATEGORIES}
 			search={({ query }) => searchClipAnimations({ side, query })}
 			renderLook={(animation) => (
 				<AnimationItem key={animation.type} animation={animation} />

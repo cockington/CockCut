@@ -10,8 +10,20 @@ interface PreviewSources {
 	to: OffscreenCanvas;
 }
 
+interface LookFrame {
+	key: string;
+	progress: number;
+	target: HTMLCanvasElement;
+}
+
+export interface LookRenderer {
+	render: (frame: LookFrame) => Promise<void>;
+	/** For the thumbnails at rest, which only get drawn if still `isWanted`. */
+	renderStill: (frame: LookFrame & { isWanted: () => boolean }) => Promise<void>;
+}
+
 /** Draws the thumbnails of a panel, on its own WebGL context. */
-export class LookPreviewService {
+export class LookPreviewService implements LookRenderer {
 	private readonly blender: FrameBlender;
 	private readonly buildSources: (args: {
 		image: HTMLImageElement;
@@ -45,12 +57,7 @@ export class LookPreviewService {
 	renderStill({
 		isWanted,
 		...options
-	}: {
-		key: string;
-		progress: number;
-		target: HTMLCanvasElement;
-		isWanted: () => boolean;
-	}): Promise<void> {
+	}: LookFrame & { isWanted: () => boolean }): Promise<void> {
 		const drawn = this.stills.then(async () => {
 			if (!isWanted()) return;
 			await new Promise((resolve) => setTimeout(resolve, 0));
@@ -60,15 +67,7 @@ export class LookPreviewService {
 		return drawn;
 	}
 
-	async render({
-		key,
-		progress,
-		target,
-	}: {
-		key: string;
-		progress: number;
-		target: HTMLCanvasElement;
-	}): Promise<void> {
+	async render({ key, progress, target }: LookFrame): Promise<void> {
 		this.ready ??= this.loadSources();
 		await this.ready;
 		const output = this.blender.render({

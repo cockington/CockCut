@@ -1,6 +1,6 @@
 # cockcut
 
-A free video editor that runs in your browser, with CapCut-style transitions.
+A free video editor that runs in your browser, with CapCut-style transitions, animations and text.
 
 cockcut is a fork of [OpenCut Classic](https://github.com/OpenCut-app/opencut-classic), the original OpenCut editor, which is archived upstream. It isn't affiliated with or endorsed by OpenCut or CapCut.
 
@@ -15,6 +15,18 @@ There are 356, modelled on CapCut's, and they work between clips on any video tr
 The Animations tab has 251 ways for a clip to come in and 219 for it to go out, modelled on CapCut's. Click **+** to put one on the selected clips (or the one nearest the playhead), or drag it onto a clip. Click the strip at the start or end of a clip to change its length, replace it, apply it to every clip on the track, or remove it.
 
 They are in `apps/web/src/clip-animations/catalog`, most of them built from the transitions.
+
+## Text
+
+The Text tab has five lists:
+
+- **Templates**: 105 ready-made texts with their own fonts, styles and animations. Click **+** to add one at the playhead, or drag it onto the timeline, then type your own words.
+- **Effects**: 157 styles (outlines, neon, gradients, metal, 3D, bubbles, curved text...).
+- **In**, **Out** and **Loop**: 182, 100 and 91 animations modelled on CapCut's, including word-by-word captions.
+
+Effects and animations go on the selected texts, or the one at the playhead; you can also drag them onto a text. To fine-tune one, use the Style and Animations tabs on the right.
+
+They are in `apps/web/src/text-styles/catalog`.
 
 ## Why?
 

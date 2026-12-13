@@ -28,7 +28,10 @@ import type { TimelineDragSource } from "@/timeline/drag-source";
 import type {
 	TrackType,
 	DropTarget,
+	ElementRef,
 	ElementType,
+	TextTrack,
+	VideoTrack,
 	SceneTracks,
 	TimelineTrack,
 	CreateTimelineElement,
@@ -37,6 +40,9 @@ import type { TimelineDragData } from "@/timeline/drag";
 import type { MediaAsset } from "@/media/types";
 import type { ProcessedMediaAsset } from "@/media/processing";
 import { type AnimationSide, findNearestClip } from "@/clip-animations";
+import type { TextAnimationSide } from "@/text-styles/motion";
+import type { TextElementDraft } from "@/text-styles/presets";
+import { getTextTracks } from "@/text-styles/targets";
 import { findNearestJoinOnTracks } from "@/transitions";
 import {
 	mediaTime,
@@ -88,6 +94,14 @@ export interface DragDropConfig {
 	}) => void;
 	/** The animation was dropped with no clip on the timeline. */
 	rejectAnimation: () => void;
+	applyTextEffect: (args: ElementRef & { effectType: string }) => void;
+	applyTextAnimation: (
+		args: ElementRef & { side: TextAnimationSide; animationType: string },
+	) => void;
+	/** The effect or animation was dropped with no text on the timeline. */
+	rejectTextStyle: () => void;
+	/** Resolves once the fonts are there, to measure the text with them. */
+	buildTemplate: (args: { templateType: string }) => Promise<TextElementDraft>;
 }
 
 export interface DragDropConfigRef {
@@ -114,17 +128,24 @@ interface TimelineCoords {
 
 // --- Pure helpers ---
 
+type AnimatedElement = (VideoTrack | TextTrack)["elements"][number];
+
 /** These attach to clips; everything else becomes a timeline element. */
 type AttachedDragData = Extract<
 	TimelineDragData,
-	{ type: "transition" | "animation" }
+	{ type: "transition" | "animation" | "text-effect" | "text-animation" }
 >;
 type ElementDragData = Exclude<TimelineDragData, AttachedDragData>;
 
 function isAttachedDrag(
 	dragData: TimelineDragData,
 ): dragData is AttachedDragData {
-	return dragData.type === "transition" || dragData.type === "animation";
+	return (
+		dragData.type === "transition" ||
+		dragData.type === "animation" ||
+		dragData.type === "text-effect" ||
+		dragData.type === "text-animation"
+	);
 }
 
 function elementTypeFromDrag({
@@ -329,6 +350,12 @@ export class DragDropController {
 				if (!currentTarget) {
 					if (dragData.type === "transition") this.config.rejectTransition();
 					if (dragData.type === "animation") this.config.rejectAnimation();
+					if (
+						dragData.type === "text-effect" ||
+						dragData.type === "text-animation"
+					) {
+						this.config.rejectTextStyle();
+					}
 					return;
 				}
 				this.executeAssetDrop({ target: currentTarget, dragData });
@@ -492,32 +519,42 @@ export class DragDropController {
 		dragData: AttachedDragData;
 		coords: TimelineCoords;
 	}): DropTarget | null {
-		return dragData.type === "transition"
-			? this.getTransitionDropTarget(coords)
-			: this.getAnimationDropTarget({ coords, side: dragData.side });
+		if (dragData.type === "transition") {
+			return this.getTransitionDropTarget(coords);
+		}
+		const sceneTracks = this.config.getSceneTracks();
+		return this.getClipDropTarget({
+			coords,
+			tracks:
+				dragData.type === "animation"
+					? getVideoTracks({ tracks: sceneTracks })
+					: getTextTracks({ tracks: sceneTracks }),
+			isAtEnd: "side" in dragData && dragData.side === "out",
+		});
 	}
 
 	/** The closest clip on the track under the pointer, or else on any track. */
-	private getAnimationDropTarget({
+	private getClipDropTarget({
 		coords: { mouseX, mouseY },
-		side,
+		tracks: clipTracks,
+		isAtEnd,
 	}: {
 		coords: TimelineCoords;
-		side: AnimationSide;
+		tracks: (VideoTrack | TextTrack)[];
+		isAtEnd: boolean;
 	}): DropTarget | null {
 		const sceneTracks = this.config.getSceneTracks();
 		const tracks = orderedTracks({ sceneTracks });
-		const videoTracks = getVideoTracks({ tracks: sceneTracks });
 		const time =
 			(mouseX / (BASE_TIMELINE_PIXELS_PER_SECOND * this.config.zoomLevel)) *
 			TICKS_PER_SECOND;
 		const hovered = getTrackAtY({ mouseY, tracks });
 		const hoveredId = hovered && tracks[hovered.trackIndex].id;
 		const nearest =
-			findNearestClip({
-				tracks: videoTracks.filter((track) => track.id === hoveredId),
+			findNearestClip<AnimatedElement>({
+				tracks: clipTracks.filter((track) => track.id === hoveredId),
 				time,
-			}) ?? findNearestClip({ tracks: videoTracks, time });
+			}) ?? findNearestClip<AnimatedElement>({ tracks: clipTracks, time });
 		if (!nearest) return null;
 		const { trackId, clip } = nearest;
 		return {
@@ -525,7 +562,7 @@ export class DragDropController {
 			isNewTrack: false,
 			insertPosition: null,
 			xPosition: mediaTime({
-				ticks: clip.startTime + (side === "in" ? 0 : clip.duration),
+				ticks: clip.startTime + (isAtEnd ? clip.duration : 0),
 			}),
 			targetElement: { trackId, elementId: clip.id },
 		};
@@ -607,6 +644,23 @@ export class DragDropController {
 					});
 				}
 				return;
+			case "text-effect":
+				if (target.targetElement) {
+					this.config.applyTextEffect({
+						...target.targetElement,
+						effectType: dragData.effectType,
+					});
+				}
+				return;
+			case "text-animation":
+				if (target.targetElement) {
+					this.config.applyTextAnimation({
+						...target.targetElement,
+						side: dragData.side,
+						animationType: dragData.animationType,
+					});
+				}
+				return;
 		}
 	}
 
@@ -617,6 +671,22 @@ export class DragDropController {
 		target: DropTarget;
 		dragData: Extract<TimelineDragData, { type: "text" }>;
 	}): void {
+		const { templateType } = dragData;
+		if (templateType) {
+			this.config
+				.buildTemplate({ templateType })
+				.then((raw) => {
+					const element = buildTextElement({
+						raw,
+						startTime: target.xPosition,
+					});
+					this.insertAtTarget({ element, target, trackType: "text" });
+				})
+				.catch((error) => {
+					console.error("Failed to add the text template:", error);
+				});
+			return;
+		}
 		const element = buildTextElement({
 			raw: {
 				name: dragData.name ?? "",

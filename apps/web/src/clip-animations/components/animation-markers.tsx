@@ -14,13 +14,20 @@ import {
 import { useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { useEditor } from "@/editor/use-editor";
-import { type TimelineTrack, timelineTimeToPixels } from "@/timeline";
+import { getTextAnimationDefinition } from "@/text-styles/animations";
+import { getTextTracks } from "@/text-styles/targets";
+import {
+	type SceneTracks,
+	type TimelineTrack,
+	timelineTimeToPixels,
+} from "@/timeline";
 import { getVideoTracks } from "@/timeline/video-tracks";
 import { LookEditor } from "@/transitions/components/look-editor";
 import { cn } from "@/utils/ui";
 import { mediaTimeFromSeconds, mediaTimeToSeconds } from "@/wasm";
 
-type VideoClip = Extract<TimelineTrack, { type: "video" }>["elements"][number];
+type AnimatedTrack = Extract<TimelineTrack, { type: "video" | "text" }>;
+type AnimatedElement = AnimatedTrack["elements"][number];
 
 const MIN_MARKER_WIDTH_PX = 16;
 
@@ -34,12 +41,13 @@ export function AnimationMarkers({
 }) {
 	// Follow live edits (trimming, the duration slider), not just saved state.
 	const previewTracks = useEditor((e) => e.timeline.getPreviewTracks());
-	if (track.type !== "video") return null;
+	if (track.type !== "video" && track.type !== "text") return null;
 	const previewTrack =
 		previewTracks &&
-		getVideoTracks({ tracks: previewTracks }).find(({ id }) => id === track.id);
+		findAnimatedTrack({ tracks: previewTracks, trackId: track.id });
+	const elements: AnimatedElement[] = (previewTrack ?? track).elements;
 
-	return (previewTrack ?? track).elements.flatMap((clip) =>
+	return elements.flatMap((clip) =>
 		(["in", "out"] as const).map((side) => {
 			const animation = clip[ANIMATION_FIELDS[side]];
 			return (
@@ -58,6 +66,18 @@ export function AnimationMarkers({
 	);
 }
 
+function findAnimatedTrack({
+	tracks,
+	trackId,
+}: {
+	tracks: SceneTracks;
+	trackId: string;
+}): AnimatedTrack | undefined {
+	return [...getVideoTracks({ tracks }), ...getTextTracks({ tracks })].find(
+		({ id }) => id === trackId,
+	);
+}
+
 function AnimationMarker({
 	clip,
 	side,
@@ -65,7 +85,7 @@ function AnimationMarker({
 	trackId,
 	zoomLevel,
 }: {
-	clip: VideoClip;
+	clip: AnimatedElement;
 	side: AnimationSide;
 	animation: ClipAnimation;
 	trackId: string;
@@ -74,11 +94,14 @@ function AnimationMarker({
 	const editor = useEditor();
 	const setActiveTab = useAssetsPanelStore((s) => s.setActiveTab);
 	const setAnimationSide = useAssetsPanelStore((s) => s.setAnimationSide);
+	const setTextPanel = useAssetsPanelStore((s) => s.setTextPanel);
 
 	const duration = getAnimationDurations(clip)[side];
-	const name =
-		getClipAnimationDefinition({ side, type: animation.type })?.name ??
-		"Unknown animation";
+	const isText = clip.type === "text";
+	const definition = isText
+		? getTextAnimationDefinition({ side, type: animation.type })
+		: getClipAnimationDefinition({ side, type: animation.type });
+	const name = definition?.name ?? "Unknown animation";
 	const noun = `${side} animation`;
 	const field = ANIMATION_FIELDS[side];
 	const clipRef = { trackId, elementId: clip.id };
@@ -111,14 +134,20 @@ function AnimationMarker({
 	const replace = () => {
 		// The panel applies to the selected clips.
 		editor.selection.setSelectedElements({ elements: [clipRef] });
+		if (isText) {
+			setTextPanel(side);
+			setActiveTab("text");
+			return;
+		}
 		setAnimationSide(side);
 		setActiveTab("animations");
 	};
 
 	const applyToAll = () => {
-		const track = getVideoTracks({
+		const track = findAnimatedTrack({
 			tracks: editor.scenes.getActiveScene().tracks,
-		}).find(({ id }) => id === trackId);
+			trackId,
+		});
 		if (!track) return;
 		editor.timeline.setClipAnimation({
 			clips: track.elements.map(({ id }) => ({ trackId, elementId: id })),
@@ -135,7 +164,9 @@ function AnimationMarker({
 					aria-label={`Edit ${noun}: ${name}`}
 					title={name}
 					className={cn(
-						"absolute bottom-0 flex h-3.5 items-center bg-black/55 text-white hover:bg-black/75",
+						"absolute bottom-0 flex items-center bg-black/55 text-white hover:bg-black/75",
+						// Text tracks are low, and the text itself has to stay readable.
+						isText ? "h-2" : "h-3.5",
 						side === "in"
 							? "justify-start rounded-tr-sm"
 							: "justify-end rounded-tl-sm",
@@ -148,7 +179,7 @@ function AnimationMarker({
 				>
 					<HugeiconsIcon
 						icon={side === "in" ? ArrowRight01Icon : ArrowLeft01Icon}
-						className="size-3 shrink-0"
+						className={cn("shrink-0", isText ? "size-2" : "size-3")}
 					/>
 				</button>
 			</PopoverTrigger>

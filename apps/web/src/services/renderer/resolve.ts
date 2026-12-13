@@ -2,6 +2,7 @@ import { mediaTimeToSeconds, roundMediaTime, TICKS_PER_SECOND } from "@/wasm";
 import type { RetimeConfig } from "@/timeline";
 import { getElementLocalTime } from "@/animation";
 import { getActiveClipAnimation } from "@/clip-animations";
+import { getActiveTextAnimations } from "@/text-styles/timing";
 import { resolveEffectParamsAtTime } from "@/animation/effect-param-channel";
 import {
 	buildGaussianBlurPasses,
@@ -436,6 +437,10 @@ function resolveTextNode({
 			canvasHeight: node.params.canvasHeight,
 			localTime,
 			ctx: getTextMeasurementContext(),
+		}),
+		textAnimations: getActiveTextAnimations({
+			text: node.params,
+			time: localTime,
 		}),
 	};
 }

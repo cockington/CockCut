@@ -2,8 +2,10 @@ import { BaseNode } from "./base-node";
 import type { TextElement } from "@/timeline";
 import type { EffectPass } from "@/effects/types";
 import type { BlendMode, Transform } from "@/rendering";
-import { drawMeasuredTextLayout } from "@/text/primitives";
+import { drawMeasuredTextLayout, drawTextBackground } from "@/text/primitives";
 import type { MeasuredTextElement } from "@/text/measure-element";
+import { drawStyledText } from "@/text-styles/draw";
+import type { ActiveTextAnimation } from "@/text-styles/timing";
 
 export type TextNodeParams = TextElement & {
 	transform: Transform;
@@ -21,6 +23,7 @@ export interface ResolvedTextNodeState {
 	backgroundColor: string;
 	effectPasses: EffectPass[][];
 	measuredText: MeasuredTextElement;
+	textAnimations: ActiveTextAnimation[];
 }
 
 export class TextNode extends BaseNode<TextNodeParams, ResolvedTextNodeState> {}
@@ -48,14 +51,34 @@ export function renderTextToContext({
 		ctx.rotate((resolved.transform.rotate * Math.PI) / 180);
 	}
 
-	drawMeasuredTextLayout({
+	const { measuredText, textColor, backgroundColor } = resolved;
+	const background = {
 		ctx,
-		layout: resolved.measuredText,
-		textColor: resolved.textColor,
-		background: resolved.measuredText.resolvedBackground,
-		backgroundColor: resolved.backgroundColor,
-		textBaseline: baseline,
-	});
+		layout: measuredText,
+		background: measuredText.resolvedBackground,
+		backgroundColor,
+	};
+	if (measuredText.styled) {
+		drawStyledText({
+			ctx,
+			layout: measuredText.styled,
+			look: node.params.look ?? {},
+			textColor,
+			textDecoration: measuredText.textDecoration,
+			animations: resolved.textAnimations,
+			canvasSize: {
+				width: node.params.canvasCenter.x * 2,
+				height: node.params.canvasHeight,
+			},
+			drawBackground: () => drawTextBackground(background),
+		});
+	} else {
+		drawMeasuredTextLayout({
+			...background,
+			textColor,
+			textBaseline: baseline,
+		});
+	}
 
 	ctx.restore();
 }

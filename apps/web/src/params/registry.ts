@@ -9,6 +9,7 @@ import type {
 	ElementType,
 	TimelineElement,
 } from "@/timeline";
+import { setTextColor } from "@/text-styles/edit";
 import { DEFAULTS } from "@/timeline/defaults";
 import { VOLUME_DB_MAX, VOLUME_DB_MIN } from "@/timeline/audio-constants";
 import {
@@ -201,6 +202,10 @@ const textElementParams: ElementParamDefinition[] = [
 		label: "Color",
 		type: "color",
 		default: "#ffffff",
+		write: ({ element, value }) =>
+			element.type === "text"
+				? setTextColor({ element, color: String(value) })
+				: element,
 	},
 	{
 		key: "textAlign",

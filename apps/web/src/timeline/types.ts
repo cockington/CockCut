@@ -1,5 +1,6 @@
 import type { ElementAnimations } from "@/animation/types";
 import type { ClipAnimation } from "@/clip-animations/types";
+import type { TextLook } from "@/text-styles/types";
 import type { Effect } from "@/effects/types";
 import type { Mask } from "@/masks/types";
 import type { ParamValues } from "@/params";
@@ -144,6 +145,11 @@ export interface TextElement extends BaseTimelineElement {
 	type: "text";
 	hidden?: boolean;
 	effects?: Effect[];
+	look?: TextLook;
+	animationIn?: ClipAnimation;
+	animationOut?: ClipAnimation;
+	/** Repeats; its duration is that of one cycle. */
+	animationLoop?: ClipAnimation;
 }
 
 export interface StickerElement extends BaseTimelineElement {

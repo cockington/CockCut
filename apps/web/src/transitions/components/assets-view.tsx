@@ -9,6 +9,7 @@ import {
 	findNearestJoinOnTracks,
 	NO_JOIN_MESSAGE,
 	searchTransitions,
+	TRANSITION_CATEGORIES,
 	type TransitionDefinition,
 } from "@/transitions";
 import { transitionPreviewService } from "@/transitions/preview";
@@ -20,6 +21,7 @@ export function TransitionsView() {
 	return (
 		<LookGallery
 			noun="transitions"
+			categories={TRANSITION_CATEGORIES}
 			search={searchTransitions}
 			renderLook={(transition) => (
 				<TransitionItem key={transition.type} transition={transition} />

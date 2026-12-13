@@ -118,6 +118,10 @@ export function buildTextElement({
 			...buildDefaultElementParams({ type: "text" }),
 			...(t.params ?? {}),
 		},
+		...(t.look && { look: t.look }),
+		...(t.animationIn && { animationIn: t.animationIn }),
+		...(t.animationOut && { animationOut: t.animationOut }),
+		...(t.animationLoop && { animationLoop: t.animationLoop }),
 	};
 }
 
@@ -395,6 +399,11 @@ export function getElementFontFamilies({
 		for (const element of track.elements) {
 			if (element.type === "text" && typeof element.params.fontFamily === "string") {
 				families.add(element.params.fontFamily);
+			}
+			if (element.type === "text") {
+				for (const { font } of element.look?.lines ?? []) {
+					if (font) families.add(font);
+				}
 			}
 			if ("masks" in element) {
 				for (const mask of element.masks ?? []) {

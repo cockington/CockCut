@@ -8,11 +8,10 @@ import {
 	useState,
 } from "react";
 import { Input } from "@/components/ui/input";
-import { TRANSITION_CATEGORIES, type TransitionCategory } from "@/transitions";
 import {
 	LOOK_PREVIEW_HEIGHT,
 	LOOK_PREVIEW_WIDTH,
-	type LookPreviewService,
+	type LookRenderer,
 } from "@/transitions/preview";
 import { cn } from "@/utils/ui";
 
@@ -22,26 +21,37 @@ const PREVIEW_ACTIVE_SHARE = 0.7;
 
 /** A searchable panel of transitions or animations, grouped by category. */
 export function LookGallery<
-	TLook extends { type: string; category: TransitionCategory },
+	TCategory extends string,
+	TLook extends { type: string; category: TCategory },
 >({
 	noun,
+	categories,
 	search,
 	renderLook,
 	header,
+	minItemWidth = 68,
 }: {
 	/** Plural, as in "Search transitions...". */
 	noun: string;
+	categories: readonly { id: TCategory; name: string }[];
 	search: (args: { query: string }) => TLook[];
 	renderLook: (look: TLook) => ReactNode;
 	header?: ReactNode;
+	minItemWidth?: number;
 }) {
 	const [query, setQuery] = useState("");
-	const [selected, setSelected] = useState<TransitionCategory | null>(null);
+	const [selected, setSelected] = useState<TCategory | null>(null);
+
+	const listRef = useRef<HTMLDivElement>(null);
+
+	const select = (category: TCategory | null) => {
+		setSelected(category);
+		listRef.current?.scrollTo({ top: 0 });
+	};
 
 	const matches = search({ query });
-	const sections = TRANSITION_CATEGORIES.filter(
-		({ id }) => selected === null || selected === id,
-	)
+	const sections = categories
+		.filter(({ id }) => selected === null || selected === id)
 		.map((category) => ({
 			...category,
 			looks: matches.filter((look) => look.category === category.id),
@@ -62,26 +72,26 @@ export function LookGallery<
 					onClear={() => setQuery("")}
 					containerClassName="w-full"
 				/>
-				<div className="flex flex-wrap gap-1">
+			</div>
+			<div
+				ref={listRef}
+				className="scrollbar-hidden min-h-0 flex-1 overflow-y-auto px-2 pt-2"
+			>
+				<div className="flex flex-wrap gap-1 pb-3">
 					<CategoryChip
 						name="All"
 						isSelected={selected === null}
-						onSelect={() => setSelected(null)}
+						onSelect={() => select(null)}
 					/>
-					{TRANSITION_CATEGORIES.map(({ id, name }) => (
+					{categories.map(({ id, name }) => (
 						<CategoryChip
 							key={id}
 							name={name}
 							isSelected={selected === id}
-							onSelect={() => setSelected(id)}
+							onSelect={() => select(id)}
 						/>
 					))}
 				</div>
-			</div>
-			<div
-				key={selected ?? "all"}
-				className="scrollbar-hidden min-h-0 flex-1 overflow-y-auto px-2 pt-2"
-			>
 				<div className="flex flex-col gap-4 pb-4">
 					{sections.length === 0 && (
 						<p className="text-muted-foreground py-8 text-center text-sm">
@@ -96,7 +106,7 @@ export function LookGallery<
 							<div
 								className="grid gap-2"
 								style={{
-									gridTemplateColumns: "repeat(auto-fill, minmax(68px, 1fr))",
+									gridTemplateColumns: `repeat(auto-fill, minmax(${minItemWidth}px, 1fr))`,
 								}}
 							>
 								{looks.map(renderLook)}
@@ -140,10 +150,17 @@ export function LookThumbnail({
 	service,
 	lookKey,
 	stillProgress,
+	loopMs = PREVIEW_LOOP_MS,
+	activeShare = PREVIEW_ACTIVE_SHARE,
+	scale = 1,
 }: {
-	service: LookPreviewService;
+	service: LookRenderer;
 	lookKey: string;
 	stillProgress: number;
+	loopMs?: number;
+	activeShare?: number;
+	/** More pixels, for thumbnails with fine detail. */
+	scale?: number;
 }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const frameRef = useRef(0);
@@ -168,8 +185,8 @@ export function LookThumbnail({
 		cancelAnimationFrame(frameRef.current);
 		const startedAt = performance.now();
 		const tick = (now: number) => {
-			const loop = ((now - startedAt) % PREVIEW_LOOP_MS) / PREVIEW_LOOP_MS;
-			draw({ progress: Math.max(0, Math.min(1, loop / PREVIEW_ACTIVE_SHARE)) });
+			const loop = ((now - startedAt) % loopMs) / loopMs;
+			draw({ progress: Math.max(0, Math.min(1, loop / activeShare)) });
 			frameRef.current = requestAnimationFrame(tick);
 		};
 		frameRef.current = requestAnimationFrame(tick);
@@ -208,8 +225,8 @@ export function LookThumbnail({
 	return (
 		<canvas
 			ref={canvasRef}
-			width={LOOK_PREVIEW_WIDTH}
-			height={LOOK_PREVIEW_HEIGHT}
+			width={LOOK_PREVIEW_WIDTH * scale}
+			height={LOOK_PREVIEW_HEIGHT * scale}
 			className="size-full"
 			onPointerEnter={play}
 			onPointerLeave={stop}

@@ -1,5 +1,6 @@
 import type { ElementType } from "react";
 import type { AnimationSide } from "@/clip-animations/types";
+import type { TextAnimationSide } from "@/text-styles/motion";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
@@ -84,6 +85,7 @@ export const tabs = {
 	{ icon: ElementType<{ className?: string }>; label: string }
 >;
 
+export type TextPanel = "templates" | "effects" | TextAnimationSide;
 export type MediaViewMode = "grid" | "list";
 export type MediaSortKey = "name" | "type" | "duration" | "size";
 export type MediaSortOrder = "asc" | "desc";
@@ -98,6 +100,10 @@ interface AssetsPanelStore {
 	/* Animations */
 	animationSide: AnimationSide;
 	setAnimationSide: (side: AnimationSide) => void;
+
+	/* Text */
+	textPanel: TextPanel;
+	setTextPanel: (panel: TextPanel) => void;
 
 	/* Media */
 	mediaViewMode: MediaViewMode;
@@ -118,6 +124,8 @@ export const useAssetsPanelStore = create<AssetsPanelStore>()(
 			clearHighlight: () => set({ highlightMediaId: null }),
 			animationSide: "in",
 			setAnimationSide: (side) => set({ animationSide: side }),
+			textPanel: "templates",
+			setTextPanel: (panel) => set({ textPanel: panel }),
 			mediaViewMode: "grid",
 			setMediaViewMode: (mode) => set({ mediaViewMode: mode }),
 			mediaSortBy: "name",
