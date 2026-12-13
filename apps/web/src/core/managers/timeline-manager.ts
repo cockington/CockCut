@@ -30,6 +30,11 @@ import {
 import { resolveAnimationTarget } from "@/timeline/animation-targets";
 import { BatchCommand } from "@/commands";
 import {
+	type ElementTransition,
+	omitTransition,
+	pruneOrphanTransitions,
+} from "@/transitions";
+import {
 	AddTrackCommand,
 	RemoveTrackCommand,
 	ToggleTrackMuteCommand,
@@ -63,6 +68,30 @@ import type {
 	PlannedElementMove,
 	PlannedTrackCreation,
 } from "@/timeline/group-move";
+
+/** Transitions live on the main track; a clip that leaves it loses its own. */
+function withoutOrphanTransitions({
+	tracks,
+}: {
+	tracks: SceneTracks;
+}): SceneTracks {
+	return {
+		...tracks,
+		main: {
+			...tracks.main,
+			elements: pruneOrphanTransitions({ elements: tracks.main.elements }),
+		},
+		overlay: tracks.overlay.map((track) =>
+			track.type === "video" &&
+			track.elements.some((element) => element.transitionIn)
+				? {
+						...track,
+						elements: track.elements.map(omitTransition),
+					}
+				: track,
+		),
+	};
+}
 
 export class TimelineManager {
 	private listeners = new Set<() => void>();
@@ -295,6 +324,26 @@ export class TimelineManager {
 		} else {
 			command.execute();
 		}
+	}
+
+	/** Pass `null` to remove the transition leading into a clip. */
+	setTransitions({
+		trackId,
+		transitions,
+	}: {
+		trackId: string;
+		transitions: {
+			elementId: string;
+			transition: ElementTransition | null;
+		}[];
+	}): void {
+		this.updateElements({
+			updates: transitions.map(({ elementId, transition }) => ({
+				trackId,
+				elementId,
+				patch: { transitionIn: transition ?? undefined },
+			})),
+		});
 	}
 
 	addClipEffect({
@@ -929,7 +978,9 @@ export class TimelineManager {
 	updateTracks(newTracks: SceneTracks): void {
 		this.previewOverlay.clear();
 		this.previewTracks = null;
-		this.editor.scenes.updateSceneTracks({ tracks: newTracks });
+		this.editor.scenes.updateSceneTracks({
+			tracks: withoutOrphanTransitions({ tracks: newTracks }),
+		});
 		this.notify();
 	}
 }

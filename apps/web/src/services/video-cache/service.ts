@@ -17,6 +17,18 @@ interface VideoSinkData {
 	prefetchPromise: Promise<void> | null;
 }
 
+const DECODER_LANES = 2;
+
+function getLaneKey({
+	mediaId,
+	lane,
+}: {
+	mediaId: string;
+	lane: number;
+}): string {
+	return lane === 0 ? mediaId : `${mediaId}#${lane}`;
+}
+
 export class VideoCache {
 	private sinks = new Map<string, VideoSinkData>();
 	private initPromises = new Map<string, Promise<void>>();
@@ -24,14 +36,18 @@ export class VideoCache {
 	private seekGenerations = new Map<string, number>();
 
 	async getFrameAt({
-		mediaId,
+		mediaId: assetId,
 		file,
 		time,
+		lane = 0,
 	}: {
 		mediaId: string;
 		file: File;
 		time: number;
+		/** Separate decoder position, for reading one file in two places at once. */
+		lane?: number;
 	}): Promise<WrappedCanvas | null> {
+		const mediaId = getLaneKey({ mediaId: assetId, lane });
 		await this.ensureSink({ mediaId, file });
 
 		const sinkData = this.sinks.get(mediaId);
@@ -301,6 +317,12 @@ export class VideoCache {
 	}
 
 	clearVideo({ mediaId }: { mediaId: string }): void {
+		for (let lane = 0; lane < DECODER_LANES; lane++) {
+			this.clearLane({ mediaId: getLaneKey({ mediaId, lane }) });
+		}
+	}
+
+	private clearLane({ mediaId }: { mediaId: string }): void {
 		const sinkData = this.sinks.get(mediaId);
 		if (sinkData) {
 			if (sinkData.iterator) {
@@ -318,7 +340,7 @@ export class VideoCache {
 
 	clearAll(): void {
 		for (const [mediaId] of this.sinks) {
-			this.clearVideo({ mediaId });
+			this.clearLane({ mediaId });
 		}
 	}
 

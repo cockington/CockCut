@@ -1,4 +1,5 @@
-import { mediaTimeToSeconds, roundMediaTime } from "@/wasm";
+import { mediaTimeToSeconds, roundMediaTime, TICKS_PER_SECOND } from "@/wasm";
+import type { RetimeConfig } from "@/timeline";
 import { getElementLocalTime } from "@/animation";
 import { resolveEffectParamsAtTime } from "@/animation/effect-param-channel";
 import {
@@ -42,8 +43,56 @@ import { VideoNode } from "./nodes/video-node";
 import type {
 	ResolvedVisualNodeState,
 	ResolvedVisualSourceNodeState,
+	ClipPlacement,
 	VisualNodeParams,
 } from "./nodes/visual-node";
+
+/** Keeps a clip's overhang off the very end of its file, where no frame starts. */
+const SOURCE_END_MARGIN_TICKS = TICKS_PER_SECOND / 1000;
+
+function isClipVisible({
+	clipTime,
+	duration,
+	placement,
+}: {
+	clipTime: number;
+	duration: number;
+	placement?: ClipPlacement;
+}): boolean {
+	return (
+		clipTime >= -(placement?.before ?? 0) &&
+		clipTime < duration + (placement?.after ?? 0)
+	);
+}
+
+/**
+ * Source position for a clip. During a transition `clipTime` runs past the clip's
+ * edges: trimmed-off footage plays if there is any, otherwise the first or last
+ * frame holds.
+ */
+export function getClipSourceTicks({
+	clipTime,
+	duration,
+	trimStart,
+	trimEnd,
+	retime,
+}: {
+	clipTime: number;
+	duration: number;
+	trimStart: number;
+	trimEnd: number;
+	retime?: RetimeConfig;
+}): number {
+	const sourceTicks = trimStart + getSourceTimeAtClipTime({ clipTime, retime });
+	if (clipTime >= 0 && clipTime < duration) return sourceTicks;
+
+	const sourceEnd =
+		trimStart + getSourceTimeAtClipTime({ clipTime: duration, retime }) + trimEnd;
+	return Math.max(
+		0,
+		Math.min(sourceTicks, sourceEnd - SOURCE_END_MARGIN_TICKS),
+	);
+}
 
 type ResolveContext = {
 	renderer: CanvasRenderer;
@@ -140,7 +189,13 @@ function resolveVisualState({
 	sourceHeight: number;
 }): ResolvedVisualNodeState | null {
 	const clipTime = context.time - params.timeOffset;
-	if (clipTime < 0 || clipTime >= params.duration) {
+	if (
+		!isClipVisible({
+			clipTime,
+			duration: params.duration,
+			placement: params.placement,
+		})
+	) {
 		return null;
 	}
 
@@ -192,18 +247,20 @@ async function resolveVideoNode({
 	context: ResolveContext;
 }): Promise<ResolvedVisualSourceNodeState | null> {
 	const clipTime = context.time - node.params.timeOffset;
-	if (clipTime < 0 || clipTime >= node.params.duration) {
+	if (
+		!isClipVisible({
+			clipTime,
+			duration: node.params.duration,
+			placement: node.params.placement,
+		})
+	) {
 		return null;
 	}
 
-	const sourceTimeTicks =
-		node.params.trimStart +
-		getSourceTimeAtClipTime({
-			clipTime,
-			retime: node.params.retime,
-		});
+	const sourceTimeTicks = getClipSourceTicks({ ...node.params, clipTime });
 	const frame = await videoCache.getFrameAt({
 		mediaId: node.params.mediaId,
+		lane: node.params.placement?.decoderLane,
 		file: node.params.file,
 		time: mediaTimeToSeconds({ time: roundMediaTime({ time: sourceTimeTicks }) }),
 	});
@@ -226,6 +283,7 @@ async function resolveVideoNode({
 		source: frame.canvas,
 		sourceWidth: frame.canvas.width,
 		sourceHeight: frame.canvas.height,
+		sourceTimestamp: frame.timestamp,
 	};
 }
 
@@ -383,7 +441,13 @@ async function resolveBlurBackgroundNode({
 	context: ResolveContext;
 }): Promise<ResolvedBlurBackgroundNodeState | null> {
 	const clipTime = context.time - node.params.timeOffset;
-	if (clipTime < 0 || clipTime >= node.params.duration) {
+	if (
+		!isClipVisible({
+			clipTime,
+			duration: node.params.duration,
+			placement: node.params.placement,
+		})
+	) {
 		return null;
 	}
 
@@ -417,14 +481,10 @@ async function resolveBackdropSource({
 	clipTime: number;
 }): Promise<BackdropSource | null> {
 	if (node.params.mediaType === "video") {
-		const sourceTimeTicks =
-			node.params.trimStart +
-			getSourceTimeAtClipTime({
-				clipTime,
-				retime: node.params.retime,
-			});
+		const sourceTimeTicks = getClipSourceTicks({ ...node.params, clipTime });
 		const frame = await videoCache.getFrameAt({
 			mediaId: node.params.mediaId,
+			lane: node.params.placement?.decoderLane,
 			file: node.params.file,
 			time: mediaTimeToSeconds({ time: roundMediaTime({ time: sourceTimeTicks }) }),
 		});
@@ -436,6 +496,7 @@ async function resolveBackdropSource({
 			source: frame.canvas,
 			width: frame.canvas.width,
 			height: frame.canvas.height,
+			sourceTimestamp: frame.timestamp,
 		};
 	}
 

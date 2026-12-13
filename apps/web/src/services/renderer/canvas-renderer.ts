@@ -1,7 +1,15 @@
 import type { FrameRate } from "opencut-wasm";
 import type { AnyBaseNode } from "./nodes/base-node";
 import { createCanvasSurface } from "./canvas-utils";
-import { buildFrameDescriptor } from "./compositor/frame-descriptor";
+import {
+	buildFrameDescriptor,
+	fullCanvasTransform,
+} from "./compositor/frame-descriptor";
+import type {
+	FrameDescriptor,
+	FrameTransitionDescriptor,
+} from "./compositor/types";
+import { transitionRenderer } from "@/transitions/renderer";
 import { wasmCompositor } from "./compositor/wasm-compositor";
 import { resolveRenderTree } from "./resolve";
 import {
@@ -9,6 +17,10 @@ import {
 	measureSpanSync,
 	onRenderPerfFrameComplete,
 } from "@/diagnostics/render-perf";
+
+const TRANSITION_TEXTURE_ID = "transition:output";
+let transitionFrameCount = 0;
+let hasWarnedAboutTransitions = false;
 
 export type CanvasRendererParams = {
 	width: number;
@@ -55,9 +67,9 @@ export class CanvasRenderer {
 			name: "resolve",
 			fn: () => resolveRenderTree({ node, renderer: this, time }),
 		});
-		const { frame, textures } = await measureSpanAsync({
+		const { frame, textures, transition } = await measureSpanAsync({
 			name: "buildFrame",
-			fn: () => buildFrameDescriptor({ node, renderer: this }),
+			fn: () => buildFrameDescriptor({ node, renderer: this, time }),
 		});
 		wasmCompositor.ensureInitialized({
 			width: this.width,
@@ -65,12 +77,88 @@ export class CanvasRenderer {
 		});
 		measureSpanSync({
 			name: "syncTextures",
-			fn: () => wasmCompositor.syncTextures(textures),
+			fn: () =>
+				wasmCompositor.syncTextures({
+					textures,
+					keepIds: transition ? [TRANSITION_TEXTURE_ID] : [],
+				}),
 		});
+		const finalFrame = transition
+			? measureSpanSync({
+					name: "transition",
+					fn: () => this.renderTransition({ frame, transition }),
+				})
+			: frame;
 		measureSpanSync({
 			name: "renderFrame",
-			fn: () => wasmCompositor.render(frame),
+			fn: () => wasmCompositor.render(finalFrame),
 		});
+	}
+
+	/**
+	 * Runs without awaiting: both sides are drawn to the visible output canvas,
+	 * and only the last draw of a task reaches the screen.
+	 */
+	private renderTransition({
+		frame,
+		transition,
+	}: {
+		frame: FrameDescriptor;
+		transition: FrameTransitionDescriptor;
+	}): FrameDescriptor {
+		const { width, height } = this;
+		const { type, progress, from, to } = transition;
+		try {
+			wasmCompositor.render(from);
+			transitionRenderer.setSource({
+				side: "from",
+				source: wasmCompositor.getCanvas(),
+			});
+			wasmCompositor.render(to);
+			transitionRenderer.setSource({
+				side: "to",
+				source: wasmCompositor.getCanvas(),
+			});
+			const output = transitionRenderer.render({
+				type,
+				progress,
+				width,
+				height,
+			});
+			transitionFrameCount += 1;
+			wasmCompositor.syncTexture({
+				kind: "rendered",
+				id: TRANSITION_TEXTURE_ID,
+				contentHash: `transition:${transitionFrameCount}`,
+				width,
+				height,
+				draw: (ctx) => ctx.drawImage(output, 0, 0),
+			});
+		} catch (error) {
+			// No WebGL2, or a project using a transition this build doesn't have:
+			// fall back to a plain cut rather than losing the frame.
+			if (!hasWarnedAboutTransitions) {
+				hasWarnedAboutTransitions = true;
+				console.warn("Transition could not be rendered:", error);
+			}
+			const { items } = progress < 0.5 ? from : to;
+			return { ...frame, items: [...items, ...frame.items] };
+		}
+		return {
+			...frame,
+			items: [
+				{
+					type: "layer",
+					textureId: TRANSITION_TEXTURE_ID,
+					transform: fullCanvasTransform(this),
+					opacity: 1,
+					blendMode: "normal",
+					effectPassGroups: [],
+					mask: null,
+				},
+				...frame.items,
+			],
+		};
 	}
 
 	async renderToCanvas({

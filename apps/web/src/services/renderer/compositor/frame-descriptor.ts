@@ -12,7 +12,7 @@ import {
 	type ResolvedGraphicNodeState,
 } from "../nodes/graphic-node";
 import { ImageNode } from "../nodes/image-node";
-import { RootNode } from "../nodes/root-node";
+import { RootNode, type SceneTransition } from "../nodes/root-node";
 import { StickerNode } from "../nodes/sticker-node";
 import { renderTextToContext, TextNode } from "../nodes/text-node";
 import { VideoNode } from "../nodes/video-node";
@@ -20,6 +20,7 @@ import type { ResolvedVisualSourceNodeState } from "../nodes/visual-node";
 import type {
 	FrameDescriptor,
 	FrameItemDescriptor,
+	FrameTransitionDescriptor,
 	LayerMaskDescriptor,
 	QuadTransformDescriptor,
 	TextureCanvasDrawFn,
@@ -30,13 +31,27 @@ import { DEFAULT_GRAPHIC_SOURCE_SIZE } from "@/graphics";
 export async function buildFrameDescriptor({
 	node,
 	renderer,
+	time,
 }: {
 	node: AnyBaseNode;
 	renderer: CanvasRenderer;
+	time: number;
 }): Promise<{
 	frame: FrameDescriptor;
 	textures: TextureUploadDescriptor[];
+	transition: FrameTransitionDescriptor | null;
 }> {
+	const activeTransition =
+		node instanceof RootNode ? node.getTransitionAt({ time }) : null;
+	if (node instanceof RootNode && activeTransition) {
+		return buildTransitionFrameDescriptor({
+			node,
+			renderer,
+			time,
+			transition: activeTransition,
+		});
+	}
+
 	const items: FrameItemDescriptor[] = [];
 	const textures = new Map<string, TextureUploadDescriptor>();
 
@@ -52,15 +67,99 @@ export async function buildFrameDescriptor({
 	incrementCounter({ name: "frameTextures", by: textures.size });
 
 	return {
-		frame: {
-			width: renderer.width,
-			height: renderer.height,
-			clear: {
-				color: [0, 0, 0, 1],
-			},
-			items,
-		},
+		frame: createFrame({ renderer, items }),
 		textures: [...textures.values()],
+		transition: null,
+	};
+}
+
+function createFrame({
+	renderer,
+	items,
+}: {
+	renderer: CanvasRenderer;
+	items: FrameItemDescriptor[];
+}): FrameDescriptor {
+	return {
+		width: renderer.width,
+		height: renderer.height,
+		clear: {
+			color: [0, 0, 0, 1],
+		},
+		items,
+	};
+}
+
+/**
+ * Splits the scene around a transition. Each side gets the backdrop plus its own
+ * clip; whatever sits above the main track stays in `frame`, so titles and
+ * overlays don't move with the transition.
+ */
+async function buildTransitionFrameDescriptor({
+	node,
+	renderer,
+	time,
+	transition,
+}: {
+	node: RootNode;
+	renderer: CanvasRenderer;
+	time: number;
+	transition: SceneTransition;
+}): Promise<{
+	frame: FrameDescriptor;
+	textures: TextureUploadDescriptor[];
+	transition: FrameTransitionDescriptor;
+}> {
+	const { fromClipId, toClipId, startTime, endTime, type } = transition;
+	const clipIds = node.children.map((child) =>
+		child instanceof VideoNode ||
+		child instanceof ImageNode ||
+		child instanceof BlurBackgroundNode
+			? child.params.placement?.clipId
+			: undefined,
+	);
+	const lastClipIndex = Math.max(
+		clipIds.lastIndexOf(fromClipId),
+		clipIds.lastIndexOf(toClipId),
+	);
+
+	const fromItems: FrameItemDescriptor[] = [];
+	const toItems: FrameItemDescriptor[] = [];
+	const aboveItems: FrameItemDescriptor[] = [];
+	const textures = new Map<string, TextureUploadDescriptor>();
+
+	for (let index = 0; index < node.children.length; index++) {
+		const items: FrameItemDescriptor[] = [];
+		await collectNode({
+			node: node.children[index],
+			renderer,
+			path: `root:${index}`,
+			items,
+			textures,
+		});
+		if (index > lastClipIndex) {
+			aboveItems.push(...items);
+			continue;
+		}
+		if (clipIds[index] !== toClipId) fromItems.push(...items);
+		if (clipIds[index] !== fromClipId) toItems.push(...items);
+	}
+
+	incrementCounter({
+		name: "frameItems",
+		by: fromItems.length + toItems.length + aboveItems.length,
+	});
+	incrementCounter({ name: "frameTextures", by: textures.size });
+
+	return {
+		frame: createFrame({ renderer, items: aboveItems }),
+		textures: [...textures.values()],
+		transition: {
+			type,
+			progress: (time - startTime) / (endTime - startTime),
+			from: createFrame({ renderer, items: fromItems }),
+			to: createFrame({ renderer, items: toItems }),
+		},
 	};
 }
 
@@ -138,10 +237,9 @@ async function collectNode({
 		const textureId = `${path}:blur-background`;
 		const { width, height } = renderer;
 		const { backdropSource, passes } = node.resolved;
-		// Backdrop pixels come from a decoded video/image frame whose identity
-		// already changes when it changes. Hashing the source reference is
-		// enough to let us skip redraws on frozen frames.
-		const contentHash = `blur:${identityKey(backdropSource.source)}:${backdropSource.width}x${backdropSource.height}:${width}x${height}`;
+		// The source reference plus the frame's timestamp identify the picture,
+		// which lets us skip redraws on frozen frames.
+		const contentHash = `blur:${identityKey(backdropSource.source)}:${backdropSource.sourceTimestamp ?? ""}:${backdropSource.width}x${backdropSource.height}:${width}x${height}`;
 		textures.set(textureId, {
 			kind: "rendered",
 			id: textureId,
@@ -246,6 +344,10 @@ async function collectVisualSourceNode({
 		source,
 		width: sourceWidth,
 		height: sourceHeight,
+		sourceTimestamp:
+			node instanceof GraphicNode
+				? undefined
+				: (node.resolved as ResolvedVisualSourceNodeState).sourceTimestamp,
 	});
 
 	const transform = computeVisualTransform({
@@ -355,8 +457,8 @@ function computeVisualTransform({
 	};
 }
 
-function fullCanvasTransform(
-	renderer: CanvasRenderer,
+export function fullCanvasTransform(
+	renderer: Pick<CanvasRenderer, "width" | "height">,
 ): QuadTransformDescriptor {
 	return {
 		centerX: renderer.width / 2,

@@ -10,6 +10,14 @@ export type FrameDescriptor = {
 	items: FrameItemDescriptor[];
 };
 
+/** Two full frames, one per side of the cut, to blend beneath `frame.items`. */
+export type FrameTransitionDescriptor = {
+	type: string;
+	progress: number;
+	from: FrameDescriptor;
+	to: FrameDescriptor;
+};
+
 export type FrameItemDescriptor =
 	| {
 			type: "layer";
@@ -56,6 +64,8 @@ export type ExternalTextureDescriptor = {
 	source: CanvasImageSource;
 	width: number;
 	height: number;
+	/** Timestamp of a decoded video frame. The decoder reuses its canvases, so `source` alone doesn't identify the picture. */
+	sourceTimestamp?: number;
 };
 
 /**

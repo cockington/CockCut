@@ -35,6 +35,7 @@ type RenderedCacheEntry = {
 type ExternalCacheEntry = {
 	kind: "external";
 	source: CanvasImageSource;
+	sourceTimestamp?: number;
 	width: number;
 	height: number;
 };
@@ -69,8 +70,18 @@ class WasmCompositor {
 		return this.canvas;
 	}
 
-	syncTextures(textures: TextureUploadDescriptor[]) {
-		const nextIds = new Set(textures.map((texture) => texture.id));
+	/** `keepIds` survive even though they aren't in `textures` (yet). */
+	syncTextures({
+		textures,
+		keepIds = [],
+	}: {
+		textures: TextureUploadDescriptor[];
+		keepIds?: string[];
+	}) {
+		const nextIds = new Set([
+			...textures.map((texture) => texture.id),
+			...keepIds,
+		]);
 		for (const previousId of this.cache.keys()) {
 			if (!nextIds.has(previousId)) {
 				releaseTexture(previousId);
@@ -79,11 +90,15 @@ class WasmCompositor {
 		}
 
 		for (const texture of textures) {
-			if (texture.kind === "external") {
-				this.syncExternalTexture(texture);
-			} else {
-				this.syncRenderedTexture(texture);
-			}
+			this.syncTexture(texture);
+		}
+	}
+
+	syncTexture(texture: TextureUploadDescriptor) {
+		if (texture.kind === "external") {
+			this.syncExternalTexture(texture);
+		} else {
+			this.syncRenderedTexture(texture);
 		}
 	}
 
@@ -101,6 +116,7 @@ class WasmCompositor {
 		if (
 			previous?.kind === "external" &&
 			previous.source === texture.source &&
+			previous.sourceTimestamp === texture.sourceTimestamp &&
 			previous.width === texture.width &&
 			previous.height === texture.height
 		) {
@@ -127,6 +143,7 @@ class WasmCompositor {
 		this.cache.set(texture.id, {
 			kind: "external",
 			source: texture.source,
+			sourceTimestamp: texture.sourceTimestamp,
 			width: texture.width,
 			height: texture.height,
 		});

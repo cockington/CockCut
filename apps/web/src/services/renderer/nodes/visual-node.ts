@@ -4,7 +4,19 @@ import type { Mask } from "@/masks/types";
 import type { BlendMode, Transform } from "@/rendering";
 import type { RetimeConfig, VisualElement } from "@/timeline";
 
+/**
+ * Set on main-track clips. `before`/`after` are how far a transition makes the
+ * clip keep rendering past its own edges, in ticks.
+ */
+export interface ClipPlacement {
+	clipId: string;
+	decoderLane: number;
+	before: number;
+	after: number;
+}
+
 export interface VisualNodeParams {
+	placement?: ClipPlacement;
 	duration: number;
 	timeOffset: number;
 	trimStart: number;
@@ -29,6 +41,8 @@ export interface ResolvedVisualSourceNodeState extends ResolvedVisualNodeState {
 	source: CanvasImageSource;
 	sourceWidth: number;
 	sourceHeight: number;
+	/** Timestamp of a decoded video frame. The decoder reuses its canvases, so `source` alone doesn't identify the picture. */
+	sourceTimestamp?: number;
 }
 
 export abstract class VisualNode<

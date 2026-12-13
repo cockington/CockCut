@@ -8,6 +8,7 @@ import { generateUUID } from "@/utils/id";
 import { EditorCore } from "@/core";
 import { isRetimableElement } from "@/timeline";
 import { splitAnimationsAtTime } from "@/animation";
+import { omitTransition } from "@/transitions";
 import { getSourceSpanAtClipTime } from "@/retime";
 import {
 	addMediaTime,
@@ -147,7 +148,7 @@ export class SplitElementsCommand extends Command {
 					});
 					splitResult = [
 						{
-							...element,
+							...omitTransition(element),
 							id: newId,
 							startTime: this.splitTime,
 							duration: rightVisibleDuration,
@@ -173,7 +174,8 @@ export class SplitElementsCommand extends Command {
 							...(retimeRef !== undefined ? { retime: retimeRef } : {}),
 						},
 						{
-							...element,
+							// The transition belongs to the cut the left half kept.
+							...omitTransition(element),
 							id: secondElementId,
 							startTime: this.splitTime,
 							duration: rightVisibleDuration,

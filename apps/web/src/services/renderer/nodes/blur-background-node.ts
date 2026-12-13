@@ -1,8 +1,10 @@
 import type { EffectPass } from "@/effects/types";
 import type { RetimeConfig } from "@/timeline";
 import { BaseNode } from "./base-node";
+import type { ClipPlacement } from "./visual-node";
 
 export type BlurBackgroundNodeParams = {
+	placement?: ClipPlacement;
 	mediaId: string;
 	url: string;
 	file: File;
@@ -19,6 +21,8 @@ export type BackdropSource = {
 	source: CanvasImageSource;
 	width: number;
 	height: number;
+	/** Timestamp of a decoded video frame. The decoder reuses its canvases, so `source` alone doesn't identify the picture. */
+	sourceTimestamp?: number;
 };
 
 export interface ResolvedBlurBackgroundNodeState {

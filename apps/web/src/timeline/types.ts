@@ -2,6 +2,7 @@ import type { ElementAnimations } from "@/animation/types";
 import type { Effect } from "@/effects/types";
 import type { Mask } from "@/masks/types";
 import type { ParamValues } from "@/params";
+import type { ElementTransition } from "@/transitions/types";
 import type { MediaTime } from "@/wasm";
 
 export type ElementRef = {
@@ -122,6 +123,7 @@ export interface VideoElement extends BaseTimelineElement {
 	retime?: RetimeConfig;
 	effects?: Effect[];
 	masks?: Mask[];
+	transitionIn?: ElementTransition;
 }
 
 export interface ImageElement extends BaseTimelineElement {
@@ -130,6 +132,7 @@ export interface ImageElement extends BaseTimelineElement {
 	hidden?: boolean;
 	effects?: Effect[];
 	masks?: Mask[];
+	transitionIn?: ElementTransition;
 }
 
 export interface TextElement extends BaseTimelineElement {

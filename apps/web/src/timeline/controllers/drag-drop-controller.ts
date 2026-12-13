@@ -30,7 +30,8 @@ import type {
 import type { TimelineDragData } from "@/timeline/drag";
 import type { MediaAsset } from "@/media/types";
 import type { ProcessedMediaAsset } from "@/media/processing";
-import { roundFrameTime, type MediaTime } from "@/wasm";
+import { findNearestCut } from "@/transitions";
+import { roundFrameTime, type MediaTime, TICKS_PER_SECOND } from "@/wasm";
 
 // --- Config ---
 
@@ -59,6 +60,11 @@ export interface DragDropConfig {
 		elementId: string;
 		effectType: string;
 	}) => void;
+	applyTransition: (args: {
+		trackId: string;
+		elementId: string;
+		transitionType: string;
+	}) => void;
 }
 
 export interface DragDropConfigRef {
@@ -82,10 +88,13 @@ interface TimelineCoords {
 
 // --- Pure helpers ---
 
+/** Transitions attach to a cut; everything else becomes a timeline element. */
+type ElementDragData = Exclude<TimelineDragData, { type: "transition" }>;
+
 function elementTypeFromDrag({
 	dragData,
 }: {
-	dragData: TimelineDragData;
+	dragData: ElementDragData;
 }): ElementType {
 	switch (dragData.type) {
 		case "text":
@@ -104,7 +113,7 @@ function elementTypeFromDrag({
 function getTargetElementTypesForDrag({
 	dragData,
 }: {
-	dragData: TimelineDragData;
+	dragData: ElementDragData;
 }): string[] | undefined {
 	if (dragData.type === "effect") return dragData.targetElementTypes;
 	if (dragData.type === "media") return dragData.targetElementTypes;
@@ -200,6 +209,15 @@ export class DragDropController {
 			if (hasFiles && isExternal) {
 				this.setOver({ dropTarget: null, elementType: null });
 			}
+			return;
+		}
+
+		if (dragData.type === "transition") {
+			this.setOver({
+				dropTarget: this.getTransitionDropTarget({ mouseX: coords.mouseX }),
+				elementType: null,
+			});
+			event.dataTransfer.dropEffect = "copy";
 			return;
 		}
 
@@ -315,6 +333,30 @@ export class DragDropController {
 		};
 	}
 
+	/** Snaps to the closest cut on the main track, wherever the pointer is. */
+	private getTransitionDropTarget({
+		mouseX,
+	}: {
+		mouseX: number;
+	}): DropTarget | null {
+		const { main, overlay } = this.config.getSceneTracks();
+		const pointerTime =
+			(mouseX / (BASE_TIMELINE_PIXELS_PER_SECOND * this.config.zoomLevel)) *
+			TICKS_PER_SECOND;
+		const cut = findNearestCut({
+			elements: main.elements,
+			time: pointerTime,
+		});
+		if (!cut) return null;
+		return {
+			trackIndex: overlay.length,
+			isNewTrack: false,
+			insertPosition: null,
+			xPosition: cut.time,
+			targetElement: { trackId: main.id, elementId: cut.to.id },
+		};
+	}
+
 	// Shared insertion logic — new track vs existing track.
 	private insertAtTarget({
 		element,
@@ -373,6 +415,14 @@ export class DragDropController {
 				return;
 			case "media":
 				this.executeMediaDrop({ target, dragData });
+				return;
+			case "transition":
+				if (target.targetElement) {
+					this.config.applyTransition({
+						...target.targetElement,
+						transitionType: dragData.transitionType,
+					});
+				}
 				return;
 		}
 	}

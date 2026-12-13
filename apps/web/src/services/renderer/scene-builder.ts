@@ -1,6 +1,7 @@
-import type { SceneTracks, TimelineTrack } from "@/timeline";
+import type { SceneTracks, TimelineTrack, VideoTrack } from "@/timeline";
 import type { MediaAsset } from "@/media/types";
 import { RootNode } from "./nodes/root-node";
+import type { ClipPlacement } from "./nodes/visual-node";
 import { VideoNode } from "./nodes/video-node";
 import { ImageNode } from "./nodes/image-node";
 import { TextNode } from "./nodes/text-node";
@@ -12,6 +13,11 @@ import { EffectLayerNode } from "./nodes/effect-layer-node";
 import type { AnyBaseNode } from "./nodes/base-node";
 import type { TBackground, TCanvasSize } from "@/project/types";
 import { DEFAULT_BACKGROUND_BLUR_INTENSITY } from "@/background/blur";
+import {
+	assignDecoderLanes,
+	getTrackTransitions,
+	type ActiveTransition,
+} from "@/transitions";
 import {
 	buildTransformFromParams,
 	readBlendModeFromParams,
@@ -30,13 +36,48 @@ function getVisibleSortedElements({ track }: { track: TimelineTrack }) {
 		});
 }
 
+type MainClip = VideoTrack["elements"][number];
+
+function buildClipPlacements({
+	track,
+	transitions,
+}: {
+	track: VideoTrack;
+	transitions: ActiveTransition<MainClip>[];
+}): Map<string, ClipPlacement> {
+	const elements = track.elements
+		.filter((element) => !element.hidden)
+		.sort((a, b) => a.startTime - b.startTime);
+	const lanes = assignDecoderLanes({ elements });
+	const placements = new Map<string, ClipPlacement>(
+		elements.map((element) => [
+			element.id,
+			{
+				clipId: element.id,
+				decoderLane: lanes.get(element.id) ?? 0,
+				before: 0,
+				after: 0,
+			},
+		]),
+	);
+	for (const { from, to, time, startTime, endTime } of transitions) {
+		const outgoing = placements.get(from.id);
+		const incoming = placements.get(to.id);
+		if (outgoing) outgoing.after = endTime - time;
+		if (incoming) incoming.before = time - startTime;
+	}
+	return placements;
+}
+
 function buildTrackNodes({
 	tracks,
+	placements,
 	mediaMap,
 	canvasSize,
 	isPreview,
 }: {
 	tracks: TimelineTrack[];
+	placements: Map<string, ClipPlacement>;
 	mediaMap: Map<string, MediaAsset>;
 	canvasSize: TCanvasSize;
 	isPreview?: boolean;
@@ -68,6 +109,7 @@ function buildTrackNodes({
 				if (element.type === "video" && mediaAsset.type === "video") {
 					nodes.push(
 						new VideoNode({
+							placement: placements.get(element.id),
 							mediaId: mediaAsset.id,
 							url: mediaAsset.url,
 							file: mediaAsset.file,
@@ -88,6 +130,7 @@ function buildTrackNodes({
 				if (element.type === "image" && mediaAsset.type === "image") {
 					nodes.push(
 						new ImageNode({
+							placement: placements.get(element.id),
 							url: mediaAsset.url,
 							duration: element.duration,
 							timeOffset: element.startTime,
@@ -167,9 +210,11 @@ function buildTrackNodes({
 
 function buildBlurBackgroundNodes({
 	track,
+	placements,
 	mediaMap,
 	blurIntensity,
 }: {
+	placements: Map<string, ClipPlacement>;
 	track: TimelineTrack | undefined;
 	mediaMap: Map<string, MediaAsset>;
 	blurIntensity: number;
@@ -197,6 +242,7 @@ function buildBlurBackgroundNodes({
 
 		nodes.push(
 			new BlurBackgroundNode({
+				placement: placements.get(element.id),
 				mediaId: mediaAsset.id,
 				url: mediaAsset.url,
 				file: mediaAsset.file,
@@ -231,7 +277,20 @@ export function buildScene({
 	background,
 	isPreview,
 }: BuildSceneParams) {
-	const rootNode = new RootNode({ duration });
+	const transitions = tracks.main.hidden
+		? []
+		: getTrackTransitions({ elements: tracks.main.elements });
+	const placements = buildClipPlacements({ track: tracks.main, transitions });
+	const rootNode = new RootNode({
+		duration,
+		transitions: transitions.map(({ type, from, to, startTime, endTime }) => ({
+			type,
+			fromClipId: from.id,
+			toClipId: to.id,
+			startTime,
+			endTime,
+		})),
+	});
 	const mediaMap = new Map(mediaAssets.map((m) => [m.id, m]));
 
 	const visibleTracks = [
@@ -243,6 +302,7 @@ export function buildScene({
 
 	const allNodes = buildTrackNodes({
 		tracks: orderedTracksBottomToTop,
+		placements,
 		mediaMap,
 		canvasSize,
 		isPreview,
@@ -251,6 +311,7 @@ export function buildScene({
 	if (background.type === "blur") {
 		const blurNodes = buildBlurBackgroundNodes({
 			track: mainTrack,
+			placements,
 			mediaMap,
 			blurIntensity:
 				background.blurIntensity ?? DEFAULT_BACKGROUND_BLUR_INTENSITY,
