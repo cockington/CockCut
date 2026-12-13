@@ -9,8 +9,12 @@ import {
 	buildGaussianBlurPasses,
 	intensityToSigma,
 } from "@/effects/definitions/blur";
-import { effectsRegistry, resolveEffectPasses } from "@/effects";
-import type { Effect, EffectPass } from "@/effects/types";
+import {
+	effectsRegistry,
+	isCompositorEffect,
+	resolveEffectPasses,
+} from "@/effects";
+import type { ActiveLook, Effect, EffectPass } from "@/effects/types";
 import { getSourceTimeAtClipTime } from "@/retime";
 import {
 	DEFAULT_GRAPHIC_SOURCE_SIZE,
@@ -148,36 +152,70 @@ async function resolveNode({
 	);
 }
 
-function resolveEffectPassGroups({
+function getLookClock({
+	time,
+	duration,
+}: {
+	time: number;
+	duration: number;
+}): Pick<ActiveLook, "time" | "left"> {
+	return {
+		time: Math.max(0, time) / TICKS_PER_SECOND,
+		left: Math.max(0, duration - time) / TICKS_PER_SECOND,
+	};
+}
+
+/**
+ * The compositor runs its own effects last, so the ones that come before an
+ * effect with a shader of its own are drawn with it instead.
+ */
+function resolveEffects({
 	effects,
 	animations,
+	clipTime,
+	duration,
 	localTime,
 	width,
 	height,
 }: {
 	effects: Effect[] | undefined;
 	animations: VisualNodeParams["animations"];
+	clipTime: number;
+	duration: number;
 	localTime: number;
 	width: number;
 	height: number;
-}): EffectPass[][] {
-	return (effects ?? [])
-		.filter((effect) => effect.enabled)
-		.map((effect) => {
-			const resolvedParams = resolveEffectParamsAtTime({
+}): { looks: ActiveLook[]; effectPasses: EffectPass[][] } {
+	const active = (effects ?? [])
+		.filter(({ enabled, type }) => enabled && effectsRegistry.has(type))
+		.map((effect) => ({
+			definition: effectsRegistry.get(effect.type),
+			params: resolveEffectParamsAtTime({
 				effectId: effect.id,
 				params: effect.params,
 				animations,
 				localTime,
-			});
-			const definition = effectsRegistry.get(effect.type);
-			return resolveEffectPasses({
-				definition,
-				effectParams: resolvedParams,
-				width,
-				height,
-			});
-		});
+			}),
+		}));
+	const lookCount =
+		active.findLastIndex(({ definition }) => !isCompositorEffect(definition)) +
+		1;
+	const clock = getLookClock({ time: clipTime, duration });
+	return {
+		looks: active.slice(0, lookCount).map(({ definition, params }) => ({
+			type: definition.type,
+			params,
+			...clock,
+		})),
+		effectPasses: active
+			.slice(lookCount)
+			.map(({ definition, params }) =>
+				resolveEffectPasses({ definition, effectParams: params, width, height }),
+			)
+			// The compositor refuses to run an effect without passes, such as a
+			// blur of 0.
+			.filter((passes) => passes.length > 0),
+	};
 }
 
 function resolveVisualState({
@@ -238,9 +276,11 @@ function resolveVisualState({
 			before: params.placement?.before,
 			after: params.placement?.after,
 		}),
-		effectPasses: resolveEffectPassGroups({
+		...resolveEffects({
 			effects: params.effects,
 			animations: params.animations,
+			clipTime,
+			duration: params.duration,
 			localTime,
 			width: effectWidth,
 			height: effectHeight,
@@ -426,9 +466,11 @@ function resolveTextNode({
 			propertyPath: "background.color",
 			localTime,
 		}),
-		effectPasses: resolveEffectPassGroups({
+		...resolveEffects({
 			effects: node.params.effects,
 			animations: node.params.animations,
+			clipTime: context.time - node.params.startTime,
+			duration: node.params.duration,
 			localTime,
 			width: context.renderer.width,
 			height: context.renderer.height,
@@ -541,7 +583,21 @@ function resolveEffectLayerNode({
 		return hasGrade(grade) ? { passes: [], grade } : null;
 	}
 
+	if (!effectsRegistry.has(effectType)) return null;
 	const definition = effectsRegistry.get(effectType);
+	if (!isCompositorEffect(definition)) {
+		return {
+			passes: [],
+			look: {
+				type: effectType,
+				params: node.params.effectParams,
+				...getLookClock({
+					time: time - node.params.timeOffset,
+					duration: node.params.duration,
+				}),
+			},
+		};
+	}
 	const passes = resolveEffectPasses({
 		definition,
 		effectParams: node.params.effectParams,

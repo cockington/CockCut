@@ -15,6 +15,7 @@ import {
 	SectionFields,
 } from "@/components/section";
 import { PropertyParamField } from "@/components/editor/panels/properties/components/property-param-field";
+import { AmountSlider } from "@/components/ui/amount-slider";
 import { Button } from "@/components/ui/button";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -24,7 +25,6 @@ import {
 	MagicWand05Icon,
 } from "@hugeicons/core-free-icons";
 import { cn } from "@/utils/ui";
-import { Separator } from "@/components/ui/separator";
 import { useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
 
 export function StandaloneEffectTab({
@@ -288,20 +288,32 @@ function EffectSection({
 			<SectionContent
 				className={cn("p-0", onToggle && !effect.enabled && "opacity-50")}
 			>
-				<SectionFields>
-					{definition.params.map((param) => (
-						<div key={param.key} className="flex flex-col gap-3.5">
-							<div className="px-4">
-								<PropertyParamField
-									param={param}
-									value={renderParams[param.key] ?? param.default}
-									onPreview={previewParam(param.key)}
-									onCommit={onCommit}
-								/>
-							</div>
-							<Separator />
-						</div>
-					))}
+				<SectionFields className="px-4 pb-4">
+					{definition.params.map((param) => {
+						const value = renderParams[param.key] ?? param.default;
+						return param.type === "number" && param.max !== undefined ? (
+							<AmountSlider
+								key={param.key}
+								label={param.label}
+								value={Number(value)}
+								min={param.min}
+								max={param.max}
+								step={param.step}
+								resetTo={param.default}
+								onChange={previewParam(param.key)}
+								// The slider reports its last change and its end at once.
+								onCommit={() => queueMicrotask(onCommit)}
+							/>
+						) : (
+							<PropertyParamField
+								key={param.key}
+								param={param}
+								value={value}
+								onPreview={previewParam(param.key)}
+								onCommit={onCommit}
+							/>
+						);
+					})}
 				</SectionFields>
 			</SectionContent>
 		</Section>

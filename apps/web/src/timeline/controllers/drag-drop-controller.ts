@@ -786,18 +786,6 @@ export class DragDropController {
 					startTime: target.xPosition,
 				});
 
-		const existingEffectTrack = orderedTracks({
-			sceneTracks: this.config.getSceneTracks(),
-		}).find((track) => track.type === "effect");
-
-		if (existingEffectTrack) {
-			this.config.insertElement({
-				placement: { mode: "explicit", trackId: existingEffectTrack.id },
-				element,
-			});
-			return;
-		}
-
 		this.insertAtTarget({ element, target, trackType: "effect" });
 	}
 

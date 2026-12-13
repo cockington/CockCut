@@ -110,6 +110,12 @@ async function buildScene(): Promise<OffscreenCanvas> {
 	return canvas;
 }
 
+/** The picture every filter and effect is shown on. */
+export function getPreviewScene(): Promise<OffscreenCanvas> {
+	scene ??= buildScene();
+	return scene;
+}
+
 /** Draws the thumbnails of the filters; their progress is the strength. */
 export const filterPreviewService: LookRenderer = {
 	async renderStill({ isWanted, ...options }) {
@@ -118,8 +124,7 @@ export const filterPreviewService: LookRenderer = {
 		if (isWanted()) await this.render(options);
 	},
 	async render({ key, progress, target }) {
-		scene ??= buildScene();
-		const source = await scene;
+		const source = await getPreviewScene();
 		let grade = grades.get(key);
 		if (!grade) {
 			grade = { filter: { type: key, amount: 1 } };

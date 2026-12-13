@@ -28,6 +28,14 @@ There are 356, modelled on CapCut's, and they work between clips on any video tr
 
 It is all in `apps/web/src/color`; the filters are in `catalog`.
 
+## Effects
+
+The Effects tab has 664 of them, modelled on CapCut's: opening and closing, shakes and zooms, glitch, VHS and film, light leaks, sparkles, hearts, weather, fire, split screens, comics, frames, camera screens, holidays, horror and more. Hover over one to see it move.
+
+Click **+** to add it as a layer at the playhead, which changes everything below it, or drag it onto a clip to change only that one. A clip can have several, one after the other. The sliders on the right change the strength, speed, size and color.
+
+They are shaders in `apps/web/src/effects/looks/catalog`.
+
 ## Animations
 
 The Animations tab has 251 ways for a clip to come in and 219 for it to go out, modelled on CapCut's. Click **+** to put one on the selected clips (or the one nearest the playhead), or drag it onto a clip. Click the strip at the start or end of a clip to change its length, replace it, apply it to every clip on the track, or remove it.

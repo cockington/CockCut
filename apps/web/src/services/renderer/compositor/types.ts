@@ -1,7 +1,7 @@
 import type { Grade } from "@/color/types";
 import type { BlendMode } from "@/rendering";
 import type { ActiveClipAnimation } from "@/clip-animations";
-import type { EffectPass } from "@/effects/types";
+import type { ActiveLook, EffectPass } from "@/effects/types";
 
 export type FrameDescriptor = {
 	width: number;
@@ -50,9 +50,17 @@ export type SceneGradeDescriptor = {
 	seed: number;
 };
 
+/** Runs an effect on everything below it. */
+export type SceneLookDescriptor = {
+	type: "sceneLook";
+	textureId: string;
+	look: ActiveLook;
+};
+
 export type FrameItemDescriptor =
 	| CompositorItemDescriptor
-	| SceneGradeDescriptor;
+	| SceneGradeDescriptor
+	| SceneLookDescriptor;
 
 export type CompositorFrameDescriptor = Omit<FrameDescriptor, "items"> & {
 	items: CompositorItemDescriptor[];

@@ -18,6 +18,7 @@ import {
 	getShaderProgress,
 } from "@/clip-animations/renderer";
 import { gradeRenderer } from "@/color/renderer";
+import { lookEffectRenderer } from "@/effects/looks/renderer";
 import { alphaMerger, transitionRenderer } from "@/transitions/renderer";
 import { wasmCompositor } from "./compositor/wasm-compositor";
 import { resolveRenderTree } from "./resolve";
@@ -31,7 +32,7 @@ const TRANSITION_TEXTURE_ID = "transition:output";
 let blendedFrameCount = 0;
 let hasWarnedAboutTransitions = false;
 let hasWarnedAboutAnimations = false;
-let hasWarnedAboutGrades = false;
+let hasWarnedAboutLayers = false;
 
 export type CanvasRendererParams = {
 	width: number;
@@ -102,7 +103,9 @@ export class CanvasRenderer {
 						...[frame, transition?.from, transition?.to].flatMap(
 							(part) =>
 								part?.items.flatMap((item) =>
-									item.type === "sceneGrade" ? [item.textureId] : [],
+									item.type === "sceneGrade" || item.type === "sceneLook"
+										? [item.textureId]
+										: [],
 								) ?? [],
 						),
 					],
@@ -128,7 +131,7 @@ export class CanvasRenderer {
 			: frame;
 		measureSpanSync({
 			name: "renderFrame",
-			fn: () => wasmCompositor.render(this.applyGrades(finalFrame)),
+			fn: () => wasmCompositor.render(this.applyLayers(finalFrame)),
 		});
 		wasmCompositor.shownBy = this;
 	}
@@ -152,27 +155,33 @@ export class CanvasRenderer {
 	}
 
 	/**
-	 * Adjustment layers: whatever is below one is drawn, graded and put back as
-	 * a single picture.
+	 * Adjustment and effect layers: whatever is below one is drawn, changed and
+	 * put back as a single picture.
 	 */
-	private applyGrades(frame: FrameDescriptor): CompositorFrameDescriptor {
+	private applyLayers(frame: FrameDescriptor): CompositorFrameDescriptor {
 		const { width, height } = this;
 		let items: CompositorItemDescriptor[] = [];
 		for (const item of frame.items) {
-			if (item.type !== "sceneGrade") {
+			if (item.type !== "sceneGrade" && item.type !== "sceneLook") {
 				items.push(item);
 				continue;
 			}
-			const { textureId, grade, seed } = item;
+			const { textureId } = item;
 			try {
 				wasmCompositor.render({ ...frame, items });
-				const output = gradeRenderer.render({
-					source: wasmCompositor.getCanvas(),
-					grade,
-					seed,
-					width,
-					height,
-				});
+				const picture = { source: wasmCompositor.getCanvas(), width, height };
+				const output =
+					item.type === "sceneGrade"
+						? gradeRenderer.render({
+								...picture,
+								grade: item.grade,
+								seed: item.seed,
+							})
+						: lookEffectRenderer.render({
+								...picture,
+								look: item.look,
+								hasAlpha: frame.clear.color[3] === 0,
+							});
 				this.syncBlendedTexture({ id: textureId, output });
 				items = [
 					{
@@ -187,9 +196,9 @@ export class CanvasRenderer {
 				];
 			} catch (error) {
 				// Same as for transitions: show the picture as it was.
-				if (!hasWarnedAboutGrades) {
-					hasWarnedAboutGrades = true;
-					console.warn("Adjustment layer could not be rendered:", error);
+				if (!hasWarnedAboutLayers) {
+					hasWarnedAboutLayers = true;
+					console.warn("Layer could not be rendered:", error);
 				}
 			}
 		}
@@ -276,7 +285,7 @@ export class CanvasRenderer {
 					["to", to],
 				] as const) {
 					wasmCompositor.render(
-						this.applyGrades({
+						this.applyLayers({
 							...part,
 							clear: { color: [shade, shade, shade, 1] },
 						}),

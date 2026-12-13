@@ -10,8 +10,8 @@ import {
 	SectionHeader,
 	SectionTitle,
 } from "@/components/section";
+import { AmountSlider } from "@/components/ui/amount-slider";
 import { Button } from "@/components/ui/button";
-import { Slider } from "@/components/ui/slider";
 import { useEditor } from "@/editor/use-editor";
 import { useElementPreview } from "@/timeline/hooks/use-element-preview";
 import { cn } from "@/utils/ui";
@@ -210,7 +210,7 @@ export function AdjustTab({
 							)}
 						</div>
 						{filter && (
-							<Amount
+							<AmountSlider
 								label="Strength"
 								min={0}
 								resetTo={100}
@@ -246,7 +246,7 @@ export function AdjustTab({
 					}
 				>
 					{sliders.map(({ key, label, min }) => (
-						<Amount
+						<AmountSlider
 							key={key}
 							label={label}
 							min={min}
@@ -284,7 +284,7 @@ export function AdjustTab({
 					))}
 				</div>
 				{HSL_SLIDERS.map(({ key, label }) => (
-					<Amount
+					<AmountSlider
 						key={key}
 						label={label}
 						value={shift[key]}
@@ -359,7 +359,7 @@ export function AdjustTab({
 				{TONES.map((tone) => {
 					const tint = grade.tones?.[tone] ?? { hue: 0, amount: 0 };
 					return (
-						<Amount
+						<AmountSlider
 							key={tone}
 							label={TONE_NAMES[tone]}
 							value={tint.light ?? 0}
@@ -382,7 +382,7 @@ export function AdjustTab({
 					onLoad={(file) => set({ ...grade, lut: file })}
 				/>
 				{lut && (
-					<Amount
+					<AmountSlider
 						label="Strength"
 						min={0}
 						resetTo={100}
@@ -458,47 +458,6 @@ function Group({
 				<SectionFields>{children}</SectionFields>
 			</SectionContent>
 		</Section>
-	);
-}
-
-function Amount({
-	label,
-	value,
-	min = -100,
-	resetTo = 0,
-	onChange,
-	onCommit,
-}: {
-	label: string;
-	value: number;
-	min?: number;
-	/** Where a double click takes it. */
-	resetTo?: number;
-	onChange: (value: number) => void;
-	onCommit: () => void;
-}) {
-	return (
-		<div className="flex items-center gap-3">
-			<span className="text-muted-foreground w-[4.6rem] shrink-0 truncate text-xs">
-				{label}
-			</span>
-			<Slider
-				aria-label={label}
-				min={min}
-				max={100}
-				step={1}
-				value={[value]}
-				onValueChange={([next]) => onChange(next)}
-				onValueCommit={onCommit}
-				onDoubleClick={() => {
-					onChange(resetTo);
-					onCommit();
-				}}
-			/>
-			<span className="text-muted-foreground w-8 shrink-0 text-right text-xs tabular-nums">
-				{value}
-			</span>
-		</div>
 	);
 }
 

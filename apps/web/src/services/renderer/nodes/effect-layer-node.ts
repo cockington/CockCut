@@ -1,5 +1,5 @@
 import type { Grade } from "@/color/types";
-import type { EffectPass } from "@/effects/types";
+import type { ActiveLook, EffectPass } from "@/effects/types";
 import type { ParamValues } from "@/params";
 import { BaseNode } from "./base-node";
 
@@ -13,6 +13,7 @@ export type EffectLayerNodeParams = {
 
 export type ResolvedEffectLayerNodeState = {
 	passes: EffectPass[];
+	look?: ActiveLook;
 	grade?: Grade;
 };
 

@@ -1,7 +1,7 @@
 import { BaseNode } from "./base-node";
 import type { ActiveClipAnimation, ClipAnimation } from "@/clip-animations";
 import type { Grade } from "@/color/types";
-import type { Effect, EffectPass } from "@/effects/types";
+import type { ActiveLook, Effect, EffectPass } from "@/effects/types";
 import type { Mask } from "@/masks/types";
 import type { BlendMode, Transform } from "@/rendering";
 import type { RetimeConfig, VisualElement } from "@/timeline";
@@ -39,6 +39,8 @@ export interface ResolvedVisualNodeState {
 	localTime: number;
 	transform: Transform;
 	opacity: number;
+	/** Effects with a shader of their own; they come before `effectPasses`. */
+	looks: ActiveLook[];
 	effectPasses: EffectPass[][];
 	/** The in or out animation playing right now. */
 	clipAnimation?: ActiveClipAnimation | null;

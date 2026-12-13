@@ -2,6 +2,7 @@ import { drawCssBackground } from "@/gradients";
 import { hasGrade } from "@/color/grade";
 import { getGradedSize, getGradeKey, gradeRenderer } from "@/color/renderer";
 import type { Grade } from "@/color/types";
+import { applyLooks, getLooksKey } from "@/effects/looks/renderer";
 import { getMaskDefinition } from "@/masks";
 import { incrementCounter } from "@/diagnostics/render-perf";
 import type { AnyBaseNode } from "../nodes/base-node";
@@ -35,6 +36,8 @@ import type {
 import { DEFAULT_GRAPHIC_SOURCE_SIZE } from "@/graphics";
 import { TICKS_PER_SECOND } from "@/wasm";
 
+/** The GPU may not take more. */
+const MAX_LOOK_SIZE = 4096;
 /** How often the grain of a graded picture changes. */
 const GRAIN_FPS = 24;
 let hasWarnedAboutGrades = false;
@@ -277,6 +280,14 @@ async function collectNode({
 			});
 			return;
 		}
+		if (node.resolved?.look) {
+			items.push({
+				type: "sceneLook",
+				textureId: `${path}:look`,
+				look: node.resolved.look,
+			});
+			return;
+		}
 		if (!node.resolved || node.resolved.passes.length === 0) {
 			return;
 		}
@@ -416,7 +427,44 @@ async function collectVisualSourceNode({
 		node instanceof VideoNode || node instanceof ImageNode
 			? node.params.grade
 			: undefined;
-	if (hasGrade(grade)) {
+	const { looks } = node.resolved;
+	if (looks.length > 0) {
+		const seed = getGrainSeed({ time });
+		const size = getLookSize({
+			renderer,
+			resolved: node.resolved,
+			sourceWidth,
+			sourceHeight,
+		});
+		const gradeKey = hasGrade(grade) ? getGradeKey({ grade, seed }) : "";
+		textures.set(textureId, {
+			kind: "rendered",
+			id: textureId,
+			contentHash: `looks:${getLooksKey({ looks })}:${gradeKey}:${identityKey(source)}:${sourceTimestamp ?? ""}`,
+			...size,
+			draw: (ctx) =>
+				ctx.drawImage(
+					applyLooks({
+						source: hasGrade(grade)
+							? gradePicture({
+									source,
+									width: sourceWidth,
+									height: sourceHeight,
+									grade,
+									seed,
+								})
+							: source,
+						looks,
+						hasAlpha: !(node instanceof VideoNode),
+						...size,
+					}),
+					0,
+					0,
+					size.width,
+					size.height,
+				),
+		});
+	} else if (hasGrade(grade)) {
 		const seed = getGrainSeed({ time });
 		const size = getGradedSize({ width: sourceWidth, height: sourceHeight });
 		textures.set(textureId, {
@@ -514,13 +562,14 @@ function collectTextNode({
 
 	const textureId = `${path}:text`;
 	const { width, height } = renderer;
+	const { looks } = node.resolved;
 	// Text output is fully determined by node.params + node.resolved. Both are
 	// plain data we can stringify cheaply; the resolved measured layout is the
 	// expensive part of text setup, so stringifying it here is orders of
 	// magnitude cheaper than re-rasterizing when nothing changed.
 	const contentHash = `text:${width}x${height}:${JSON.stringify({
 		params: node.params,
-		resolved: node.resolved,
+		resolved: { ...node.resolved, looks: getLooksKey({ looks }) },
 	})}`;
 	textures.set(textureId, {
 		kind: "rendered",
@@ -529,7 +578,23 @@ function collectTextNode({
 		width,
 		height,
 		draw: (ctx) => {
-			renderTextToContext({ node, ctx });
+			if (!looks.length) {
+				renderTextToContext({ node, ctx });
+				return;
+			}
+			const plain = createCanvasSurface({ width, height });
+			renderTextToContext({ node, ctx: plain.context });
+			ctx.drawImage(
+				applyLooks({
+					source: plain.canvas,
+					looks,
+					hasAlpha: true,
+					width,
+					height,
+				}),
+				0,
+				0,
+			);
 		},
 	});
 	const layer: FrameItemDescriptor = {
@@ -562,6 +627,35 @@ function collectTextNode({
 		return;
 	}
 	items.push(layer);
+}
+
+/**
+ * As large as the clip is shown, so that the details of an effect don't depend
+ * on the file. Rounded up in steps, or zooming would resize it on every frame.
+ */
+function getLookSize({
+	renderer,
+	resolved,
+	sourceWidth,
+	sourceHeight,
+}: {
+	renderer: CanvasRenderer;
+	resolved: ResolvedVisualSourceNodeState | ResolvedGraphicNodeState;
+	sourceWidth: number;
+	sourceHeight: number;
+}): { width: number; height: number } {
+	const { scaleX, scaleY } = resolved.transform;
+	const zoom = Math.max(Math.abs(scaleX), Math.abs(scaleY), 1 / 16);
+	const steppedZoom = 2 ** (Math.ceil(Math.log2(zoom) * 2 - 1e-6) / 2);
+	const scale = Math.min(
+		Math.min(renderer.width / sourceWidth, renderer.height / sourceHeight) *
+			steppedZoom,
+		MAX_LOOK_SIZE / Math.max(sourceWidth, sourceHeight),
+	);
+	return {
+		width: Math.max(1, Math.round(sourceWidth * scale)),
+		height: Math.max(1, Math.round(sourceHeight * scale)),
+	};
 }
 
 function computeVisualTransform({

@@ -1,7 +1,8 @@
 import { effectsRegistry } from "../registry";
+import { LOOK_EFFECTS } from "../looks/catalog";
 import { blurEffectDefinition } from "./blur";
 
-const defaultEffects = [blurEffectDefinition];
+const defaultEffects = [blurEffectDefinition, ...LOOK_EFFECTS];
 
 export function registerDefaultEffects(): void {
 	for (const definition of defaultEffects) {
