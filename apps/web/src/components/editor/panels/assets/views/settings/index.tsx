@@ -18,6 +18,11 @@ import {
 	SectionHeader,
 	SectionTitle,
 } from "@/components/section";
+import { AiSettings } from "@/ai/components/ai-settings";
+import {
+	type SettingsPanel,
+	useAssetsPanelStore,
+} from "@/components/editor/panels/assets/assets-panel-store";
 import { BackgroundContent } from "./background";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -32,10 +37,8 @@ import { formatNumberForDisplay } from "@/utils/math";
 import { OcSquarePlusIcon } from "@/components/icons";
 import type { TCanvasSize } from "@/project/types";
 
-type SettingsView = "project-info" | "background";
-
-function isSettingsView(value: string): value is SettingsView {
-	return value === "project-info" || value === "background";
+function isSettingsPanel(value: string): value is SettingsPanel {
+	return value === "project-info" || value === "background" || value === "ai";
 }
 
 const PRESET_LABELS: Record<string, string> = {
@@ -97,7 +100,8 @@ function useCanvasDimensionDraft({
 }
 
 export function SettingsView() {
-	const [view, setView] = useState<SettingsView>("project-info");
+	const view = useAssetsPanelStore((state) => state.settingsPanel);
+	const setView = useAssetsPanelStore((state) => state.setSettingsPanel);
 	const editor = useEditor();
 	const activeProject = useEditor((e) => e.project.getActive());
 	const { canvasPresets } = useEditorStore();
@@ -216,7 +220,7 @@ export function SettingsView() {
 				<Tabs
 					value={view}
 					onValueChange={(value) => {
-						if (isSettingsView(value)) {
+						if (isSettingsPanel(value)) {
 							setView(value);
 						}
 					}}
@@ -224,6 +228,7 @@ export function SettingsView() {
 					<TabsList>
 						<TabsTrigger value="project-info">Project info</TabsTrigger>
 						<TabsTrigger value="background">Background</TabsTrigger>
+						<TabsTrigger value="ai">AI</TabsTrigger>
 					</TabsList>
 				</Tabs>
 			}
@@ -317,6 +322,7 @@ export function SettingsView() {
 				</div>
 			)}
 			{view === "background" && <BackgroundContent />}
+			{view === "ai" && <AiSettings />}
 		</PanelView>
 	);
 }

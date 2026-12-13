@@ -118,9 +118,10 @@ export default function TermsPage() {
 			<section className="flex flex-col gap-3">
 				<h2 className="text-2xl font-semibold">AI Features</h2>
 				<p>
-					AI features like auto captions run entirely in your browser using
-					on-device models. No content is uploaded to any server. These features
-					are optional - you can use cockcut without them.
+					Auto captions run in your browser using an on-device model. You can
+					also connect an AI service with your own API key. What you use it on
+					is then sent to that service, under its terms, and it may charge you.
+					These features are optional - you can use cockcut without them.
 				</p>
 			</section>
 

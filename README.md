@@ -4,6 +4,16 @@ A free video editor that runs in your browser, with CapCut-style filters, transi
 
 cockcut is a fork of [OpenCut Classic](https://github.com/OpenCut-app/opencut-classic), the original OpenCut editor, which is archived upstream. It isn't affiliated with or endorsed by OpenCut or CapCut.
 
+## AI
+
+Auto captions run on your device. To use an AI service instead, and to unlock the rest, go to **Settings > AI** and pick one for each job: OpenAI, Groq, OpenRouter or any server with an OpenAI-compatible API.
+
+- **Speech**: makes captions faster than your device can.
+- **Text**: translates captions, from the Captions tab.
+- **Pictures**: colors, cuts out, restores or edits photos and makes new pictures, from the AI tab.
+
+Keys are saved in the browser, and requests go straight from it to the service. Your own server has to allow requests from the site (CORS). It is all in `apps/web/src/ai`.
+
 ## Transitions
 
 Open the Transitions tab, then click **+** on a transition to put it on the cut nearest the playhead, or drag it onto a cut. Click a transition on the timeline to change its length, replace it, apply it to every cut, or remove it.

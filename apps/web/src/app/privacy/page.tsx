@@ -37,7 +37,7 @@ export default function PrivacyPage() {
 					</AccordionTrigger>
 					<AccordionContent>
 						<h3 className="mb-3 text-lg font-medium">
-							Your content never leaves your device.
+							Your content stays on your device unless you connect an AI service.
 						</h3>
 						<ol className="list-decimal space-y-2 pl-6">
 							<li>
@@ -45,8 +45,8 @@ export default function PrivacyPage() {
 								your files
 							</li>
 							<li>
-								AI features like auto captions run locally in your browser
-								too - nothing is uploaded
+								Auto captions run locally in your browser too, unless you choose
+								an AI service in the settings
 							</li>
 							<li>
 								cockcut does not currently require an account or login
@@ -77,8 +77,15 @@ export default function PrivacyPage() {
 					</strong>{" "}
 					We never upload, store, or have access to your video or audio files.
 					Your content remains completely private and under your control.
-					AI-powered features like auto captions also run in your browser using
-					on-device models - no content ever leaves your device.
+					Auto captions also run in your browser using an on-device model.
+				</p>
+				<p>
+					You can connect an AI service of your choice, like OpenAI or your own
+					server, in Settings &gt; AI. It is off until you do. When you use a
+					feature that runs on it, your browser sends that audio, caption text,
+					photo or description straight to that service, and its privacy policy
+					applies. It doesn&apos;t pass through our server. Your API key is
+					saved in your browser and sent only to the service it is for.
 				</p>
 			</section>
 
@@ -141,6 +148,10 @@ export default function PrivacyPage() {
 					</li>
 				</ul>
 				<p>They see that your browser asked, but never your videos.</p>
+				<p>
+					If you connect an AI service, your browser also contacts that one, and
+					it gets what you use AI on.
+				</p>
 			</section>
 
 			<section className="flex flex-col gap-3">

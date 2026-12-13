@@ -15,6 +15,7 @@ import {
 	Settings01Icon,
 	SlidersHorizontalIcon,
 	ColorsIcon,
+	SparklesIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 
@@ -29,6 +30,7 @@ export const TAB_KEYS = [
 	"animations",
 	"captions",
 	"adjustment",
+	"ai",
 	"settings",
 ] as const;
 
@@ -81,6 +83,10 @@ export const tabs = {
 		icon: createHugeiconsIcon({ icon: SlidersHorizontalIcon }),
 		label: "Adjustment",
 	},
+	ai: {
+		icon: createHugeiconsIcon({ icon: SparklesIcon }),
+		label: "AI",
+	},
 	settings: {
 		icon: createHugeiconsIcon({ icon: Settings01Icon }),
 		label: "Settings",
@@ -91,6 +97,7 @@ export const tabs = {
 >;
 
 export type TextPanel = "templates" | "effects" | TextAnimationSide;
+export type SettingsPanel = "project-info" | "background" | "ai";
 export type MediaViewMode = "grid" | "list";
 export type MediaSortKey = "name" | "type" | "duration" | "size";
 export type MediaSortOrder = "asc" | "desc";
@@ -109,6 +116,11 @@ interface AssetsPanelStore {
 	/* Text */
 	textPanel: TextPanel;
 	setTextPanel: (panel: TextPanel) => void;
+
+	/* Settings */
+	settingsPanel: SettingsPanel;
+	setSettingsPanel: (panel: SettingsPanel) => void;
+	openAiSettings: () => void;
 
 	/* Media */
 	mediaViewMode: MediaViewMode;
@@ -131,6 +143,10 @@ export const useAssetsPanelStore = create<AssetsPanelStore>()(
 			setAnimationSide: (side) => set({ animationSide: side }),
 			textPanel: "templates",
 			setTextPanel: (panel) => set({ textPanel: panel }),
+			settingsPanel: "project-info",
+			setSettingsPanel: (panel) => set({ settingsPanel: panel }),
+			openAiSettings: () =>
+				set({ activeTab: "settings", settingsPanel: "ai" }),
 			mediaViewMode: "grid",
 			setMediaViewMode: (mode) => set({ mediaViewMode: mode }),
 			mediaSortBy: "name",

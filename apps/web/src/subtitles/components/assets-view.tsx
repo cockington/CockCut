@@ -8,6 +8,11 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { useReducer, useRef, useState } from "react";
+import { useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
+import { isAbort } from "@/ai/client";
+import { transcribeWithAi } from "@/ai/speech";
+import { useAiConnection } from "@/ai/store";
+import { TranslateCaptions } from "./translate-captions";
 import { extractTimelineAudio } from "@/media/mediabunny";
 import { useEditor } from "@/editor/use-editor";
 import { TRANSCRIPTION_DIAGNOSTICS_SCOPE } from "@/transcription/diagnostics";
@@ -91,6 +96,10 @@ export function Captions() {
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const editor = useEditor();
 
+	const speechAi = useAiConnection({ task: "speech" });
+	const openAiSettings = useAssetsPanelStore((state) => state.openAiSettings);
+	const [request, setRequest] = useState<AbortController | null>(null);
+
 	const isProcessing = processing.status === "processing";
 
 	const activeDiagnostics = useEditor((e) =>
@@ -117,6 +126,44 @@ export function Captions() {
 		return trackId !== null;
 	};
 
+	const transcribe = async ({
+		samples,
+		sampleRate,
+	}: {
+		samples: Float32Array;
+		sampleRate: number;
+	}) => {
+		if (!speechAi) {
+			const { segments } = await transcriptionService.transcribe({
+				audioData: samples,
+				language: selectedLanguage === "auto" ? undefined : selectedLanguage,
+				onProgress: handleProgress,
+			});
+			return segments;
+		}
+		const controller = new AbortController();
+		setRequest(controller);
+		try {
+			return await transcribeWithAi({
+				connection: speechAi,
+				samples,
+				sampleRate,
+				language: selectedLanguage,
+				signal: controller.signal,
+				onProgress: ({ done, total }) =>
+					dispatch({
+						type: "update_step",
+						step:
+							total > 1
+								? `Transcribing ${Math.round((done / total) * 100)}%`
+								: "Transcribing...",
+					}),
+			});
+		} finally {
+			setRequest(null);
+		}
+	};
+
 	const handleGenerateTranscript = async () => {
 		dispatch({ type: "start", step: "Extracting audio..." });
 		try {
@@ -127,19 +174,15 @@ export function Captions() {
 			});
 
 			dispatch({ type: "update_step", step: "Preparing audio..." });
-			const { samples } = await decodeAudioToFloat32({
+			const { samples, sampleRate } = await decodeAudioToFloat32({
 				audioBlob,
 				sampleRate: DEFAULT_TRANSCRIPTION_SAMPLE_RATE,
 			});
 
-			const result = await transcriptionService.transcribe({
-				audioData: samples,
-				language: selectedLanguage === "auto" ? undefined : selectedLanguage,
-				onProgress: handleProgress,
-			});
+			const segments = await transcribe({ samples, sampleRate });
 
 			dispatch({ type: "update_step", step: "Generating captions..." });
-			const captionChunks = buildCaptionChunks({ segments: result.segments });
+			const captionChunks = buildCaptionChunks({ segments });
 
 			if (!insertCaptions({ captions: captionChunks })) {
 				dispatch({ type: "fail", error: "No captions were generated" });
@@ -148,6 +191,10 @@ export function Captions() {
 
 			dispatch({ type: "succeed", warnings: [] });
 		} catch (error) {
+			if (isAbort(error)) {
+				dispatch({ type: "succeed", warnings: [] });
+				return;
+			}
 			console.error("Transcription failed:", error);
 			dispatch({
 				type: "fail",
@@ -309,6 +356,21 @@ export function Captions() {
 						</SectionField>
 					</SectionFields>
 
+					<p className="text-muted-foreground text-xs">
+						{speechAi
+							? `Runs on ${speechAi.name} with ${speechAi.model}. Your audio is sent there.`
+							: "Runs on this device. Nothing is sent anywhere."}{" "}
+						<button
+							type="button"
+							className="text-primary-ink cursor-pointer underline"
+							onClick={openAiSettings}
+						>
+							Change
+						</button>
+					</p>
+
+					<TranslateCaptions />
+
 					<Button
 						type="button"
 						className="mt-auto w-full"
@@ -318,6 +380,16 @@ export function Captions() {
 						{isProcessing && <Spinner className="mr-1" />}
 						{isProcessing ? processing.step : "Generate transcript"}
 					</Button>
+					{request && (
+						<Button
+							type="button"
+							variant="outline"
+							className="w-full"
+							onClick={() => request.abort()}
+						>
+							Cancel
+						</Button>
+					)}
 					{error && (
 						<div className="bg-destructive/10 border-destructive/20 rounded-md border p-3">
 							<p className="text-destructive text-sm">{error}</p>

@@ -11,6 +11,7 @@ import { StickersView } from "@/stickers/components/assets-view";
 import { TextView } from "@/text/components/assets-view";
 import { EffectsView } from "@/effects/components/assets-view";
 import { AdjustmentView } from "@/color/components/adjustment-view";
+import { AiView } from "@/ai/components/ai-view";
 import { FiltersView } from "@/color/components/filters-view";
 import { AnimationsView } from "@/clip-animations/components/assets-view";
 import { TransitionsView } from "@/transitions/components/assets-view";
@@ -29,6 +30,7 @@ export function AssetsPanel() {
 		animations: <AnimationsView />,
 		captions: <Captions />,
 		adjustment: <AdjustmentView />,
+		ai: <AiView />,
 		settings: <SettingsView />,
 	};
 
