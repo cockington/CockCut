@@ -36,49 +36,77 @@ export const baseMetaData: Metadata = {
 	},
 	icons: {
 		icon: [
-			{ url: "/favicon.ico" },
-			{ url: "/icons/favicon-16x16.png", sizes: "16x16", type: "image/png" },
-			{ url: "/icons/favicon-32x32.png", sizes: "32x32", type: "image/png" },
-			{ url: "/icons/favicon-96x96.png", sizes: "96x96", type: "image/png" },
+			{ url: "/favicon.ico?v=banana" },
+			{
+				url: "/icons/favicon-16x16.png?v=banana",
+				sizes: "16x16",
+				type: "image/png",
+			},
+			{
+				url: "/icons/favicon-32x32.png?v=banana",
+				sizes: "32x32",
+				type: "image/png",
+			},
+			{
+				url: "/icons/favicon-96x96.png?v=banana",
+				sizes: "96x96",
+				type: "image/png",
+			},
 		],
 		apple: [
-			{ url: "/icons/apple-icon-57x57.png", sizes: "57x57", type: "image/png" },
-			{ url: "/icons/apple-icon-60x60.png", sizes: "60x60", type: "image/png" },
-			{ url: "/icons/apple-icon-72x72.png", sizes: "72x72", type: "image/png" },
-			{ url: "/icons/apple-icon-76x76.png", sizes: "76x76", type: "image/png" },
 			{
-				url: "/icons/apple-icon-114x114.png",
+				url: "/icons/apple-icon-57x57.png?v=banana",
+				sizes: "57x57",
+				type: "image/png",
+			},
+			{
+				url: "/icons/apple-icon-60x60.png?v=banana",
+				sizes: "60x60",
+				type: "image/png",
+			},
+			{
+				url: "/icons/apple-icon-72x72.png?v=banana",
+				sizes: "72x72",
+				type: "image/png",
+			},
+			{
+				url: "/icons/apple-icon-76x76.png?v=banana",
+				sizes: "76x76",
+				type: "image/png",
+			},
+			{
+				url: "/icons/apple-icon-114x114.png?v=banana",
 				sizes: "114x114",
 				type: "image/png",
 			},
 			{
-				url: "/icons/apple-icon-120x120.png",
+				url: "/icons/apple-icon-120x120.png?v=banana",
 				sizes: "120x120",
 				type: "image/png",
 			},
 			{
-				url: "/icons/apple-icon-144x144.png",
+				url: "/icons/apple-icon-144x144.png?v=banana",
 				sizes: "144x144",
 				type: "image/png",
 			},
 			{
-				url: "/icons/apple-icon-152x152.png",
+				url: "/icons/apple-icon-152x152.png?v=banana",
 				sizes: "152x152",
 				type: "image/png",
 			},
 			{
-				url: "/icons/apple-icon-180x180.png",
+				url: "/icons/apple-icon-180x180.png?v=banana",
 				sizes: "180x180",
 				type: "image/png",
 			},
 		],
-		shortcut: ["/favicon.ico"],
+		shortcut: ["/favicon.ico?v=banana"],
 	},
 	appleWebApp: {
 		capable: true,
 		title: SITE_INFO.title,
 	},
-	manifest: "/manifest.json",
+	manifest: "/manifest.json?v=banana",
 	other: {
 		"msapplication-config": "/browserconfig.xml",
 	},

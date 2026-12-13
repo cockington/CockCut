@@ -12,9 +12,16 @@ export interface ElementTransition {
 export type TransitionCategory =
 	| "basic"
 	| "camera"
+	| "blur"
 	| "light"
 	| "glitch"
-	| "mask";
+	| "distortion"
+	| "slide"
+	| "split"
+	| "space"
+	| "mask"
+	| "effects"
+	| "fun";
 
 export interface TransitionDefinition {
 	type: string;

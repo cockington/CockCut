@@ -4,6 +4,7 @@ import {
 	FRAGMENT_PRELUDE,
 	VERTEX_SHADER,
 } from "./shaders/prelude";
+import { FRAGMENT_TOOLKIT } from "./shaders/toolkit";
 
 type Side = "from" | "to";
 
@@ -122,7 +123,11 @@ export class TransitionRenderer {
 			compileShader({
 				gl,
 				kind: gl.FRAGMENT_SHADER,
-				source: FRAGMENT_PRELUDE + definition.shader + FRAGMENT_MAIN,
+				source:
+					FRAGMENT_PRELUDE +
+					FRAGMENT_TOOLKIT +
+					definition.shader +
+					FRAGMENT_MAIN,
 			}),
 		);
 		gl.bindAttribLocation(program, 0, "a_position");

@@ -9,6 +9,29 @@ export const TRANSITION_PREVIEW_HEIGHT = 90;
 class TransitionPreviewService {
 	private readonly renderer = new TransitionRenderer();
 	private ready: Promise<void> | null = null;
+	private stills: Promise<void> = Promise.resolve();
+
+	/**
+	 * Compiling a shader blocks the page, so stills are drawn one per frame.
+	 * `isWanted` is asked again when its turn comes, as it may have scrolled away.
+	 */
+	renderStill({
+		isWanted,
+		...options
+	}: {
+		type: string;
+		progress: number;
+		target: HTMLCanvasElement;
+		isWanted: () => boolean;
+	}): Promise<void> {
+		const drawn = this.stills.then(async () => {
+			if (!isWanted()) return;
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			await this.render(options);
+		});
+		this.stills = drawn.catch(() => {});
+		return drawn;
+	}
 
 	async render({
 		type,
