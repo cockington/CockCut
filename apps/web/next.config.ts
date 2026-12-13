@@ -1,6 +1,5 @@
 import type { NextConfig } from "next";
 import { withBotId } from "botid/next/config";
-import { withContentCollections } from "@content-collections/next";
 
 /** Plain files for any web server: no Node process and no API routes. */
 const isStaticExport = process.env.STATIC_EXPORT === "1";
@@ -22,10 +21,6 @@ const nextConfig: NextConfig = {
 			{
 				protocol: "https",
 				hostname: "images.unsplash.com",
-			},
-			{
-				protocol: "https",
-				hostname: "images.marblecms.com",
 			},
 			{
 				protocol: "https",
@@ -55,6 +50,4 @@ const nextConfig: NextConfig = {
 	},
 };
 
-export default withContentCollections(
-	isStaticExport ? nextConfig : withBotId(nextConfig),
-);
+export default isStaticExport ? nextConfig : withBotId(nextConfig);

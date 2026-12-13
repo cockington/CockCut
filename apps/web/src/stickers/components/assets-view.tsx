@@ -296,7 +296,7 @@ function StickerSection({
 							<Button
 								variant="text"
 								size="sm"
-								className="h-auto gap-1 p-0 text-xs text-primary"
+								className="h-auto gap-1 p-0 text-xs text-primary-ink"
 								onClick={() => {
 									onSeeAll(section.action?.category as StickerCategory);
 								}}

@@ -76,7 +76,7 @@ function GridItem({
 			aria-pressed={isSelected}
 			className={cn(
 				"flex cursor-pointer rounded-sm flex-col gap-2 px-1.5 py-1.5 hover:bg-foreground/5",
-				isSelected && "bg-primary/5! text-primary",
+				isSelected && "bg-primary/5! text-primary-ink",
 			)}
 		>
 			<div
@@ -90,7 +90,7 @@ function GridItem({
 			<span
 				className={cn(
 					"text-xs",
-					isSelected ? "text-primary" : "text-muted-foreground",
+					isSelected ? "text-primary-ink" : "text-muted-foreground",
 				)}
 			>
 				{label}

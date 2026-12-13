@@ -6,6 +6,10 @@ import {
 	TICKS_PER_SECOND,
 } from "@/wasm";
 
+/** Shown when a transition has nowhere to go. */
+export const NO_JOIN_MESSAGE =
+	"Transitions go between two clips. Put two clips next to each other on the main track first.";
+
 export const MIN_TRANSITION_SECONDS = 0.1;
 export const MAX_TRANSITION_SECONDS = 5;
 
@@ -178,18 +182,68 @@ export function assignDecoderLanes({
 	return lanes;
 }
 
-export function findNearestCut<TClip extends ClipLike>({
+/** Gaps up to this long are closed when a transition is dropped on them. */
+const MAX_CLOSABLE_GAP_SECONDS = 1;
+
+/**
+ * The nearest place a transition can go: where two clips touch, or where the gap
+ * between them is small enough to close. See {@link planTransition}.
+ */
+export function findNearestJoin<TClip extends ClipLike>({
 	elements,
 	time,
 }: {
 	elements: readonly TClip[];
 	time: number;
 }): TrackCut<TClip> | null {
-	return getTrackCuts({ elements }).reduce<TrackCut<TClip> | null>(
-		(nearest, cut) =>
-			!nearest || Math.abs(cut.time - time) < Math.abs(nearest.time - time)
-				? cut
-				: nearest,
-		null,
-	);
+	const maxGap = mediaTimeFromSeconds({ seconds: MAX_CLOSABLE_GAP_SECONDS });
+	const sorted = [...elements].sort((a, b) => a.startTime - b.startTime);
+	let nearest: TrackCut<TClip> | null = null;
+	for (let index = 1; index < sorted.length; index++) {
+		const from = sorted[index - 1];
+		const to = sorted[index];
+		if (to.startTime - (from.startTime + from.duration) > maxGap) continue;
+		if (
+			!nearest ||
+			Math.abs(to.startTime - time) < Math.abs(nearest.time - time)
+		) {
+			nearest = { from, to, time: to.startTime };
+		}
+	}
+	return nearest;
+}
+
+/**
+ * The changes that put a transition before a clip. If there is a gap in front of
+ * it, that clip and everything after it move left to close the gap, so cuts
+ * further along stay intact.
+ */
+export function planTransition<TClip extends ClipLike>({
+	elements,
+	elementId,
+	transition,
+}: {
+	elements: readonly TClip[];
+	elementId: string;
+	transition: ElementTransition;
+}): {
+	elementId: string;
+	patch: { startTime?: MediaTime; transitionIn?: ElementTransition };
+}[] {
+	const sorted = [...elements].sort((a, b) => a.startTime - b.startTime);
+	const index = sorted.findIndex((element) => element.id === elementId);
+	if (index < 1) return [];
+
+	const from = sorted[index - 1];
+	const gap = sorted[index].startTime - (from.startTime + from.duration);
+	if (gap <= ADJACENCY_TOLERANCE_TICKS) {
+		return [{ elementId, patch: { transitionIn: transition } }];
+	}
+	return sorted.slice(index).map((element) => ({
+		elementId: element.id,
+		patch: {
+			startTime: mediaTime({ ticks: element.startTime - gap }),
+			...(element.id === elementId && { transitionIn: transition }),
+		},
+	}));
 }

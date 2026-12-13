@@ -1,7 +1,9 @@
 import { useEffect, useReducer, useState, type RefObject } from "react";
 import { useEditor } from "@/editor/use-editor";
 import { useCommittedRef } from "@/hooks/use-committed-ref";
-import { buildTransition } from "@/transitions";
+import { toast } from "sonner";
+import { useTimelineStore } from "@/timeline/timeline-store";
+import { buildTransition, NO_JOIN_MESSAGE } from "@/transitions";
 import {
 	DragDropController,
 	type DragDropConfig,
@@ -38,16 +40,13 @@ export function useTimelineDragDrop({
 		executeCommand: (command) => editor.command.execute({ command }),
 		insertElement: (args) => editor.timeline.insertElement(args),
 		addClipEffect: (args) => editor.timeline.addClipEffect(args),
-		applyTransition: ({ trackId, elementId, transitionType }) =>
-			editor.timeline.setTransitions({
-				trackId,
-				transitions: [
-					{
-						elementId,
-						transition: buildTransition({ type: transitionType }),
-					},
-				],
+		isSnappingEnabled: () => useTimelineStore.getState().snappingEnabled,
+		applyTransition: ({ elementId, transitionType }) =>
+			editor.timeline.addTransition({
+				elementId,
+				transition: buildTransition({ type: transitionType }),
 			}),
+		rejectTransition: () => toast.info(NO_JOIN_MESSAGE),
 	};
 	const configRef = useCommittedRef(config);
 	const [controller] = useState(() => new DragDropController({ configRef }));

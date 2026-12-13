@@ -1,7 +1,6 @@
 // Builds the site as plain files in apps/web/out, for hosting without Node.
-// Server-only routes are moved aside during the build: sound search, feedback
-// and accounts need a backend, there are no blog posts, and the changelog
-// entries are release notes for OpenCut.
+// The API routes are moved aside during the build: sound search, feedback and
+// accounts need a backend.
 import { spawnSync } from "node:child_process";
 import {
 	existsSync,
@@ -15,7 +14,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const parked = join(root, ".static-parked");
-const serverOnly = ["api", "rss.xml", "blog/[slug]", "changelog/[version]"];
+const serverOnly = ["api"];
 
 const moves = serverOnly.map((route, index) => ({
 	from: join(root, "src/app", route),

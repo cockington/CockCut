@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
 	assignDecoderLanes,
-	findNearestCut,
+	findNearestJoin,
 	getTrackCuts,
 	getTrackTransitions,
 	omitTransition,
+	planTransition,
 	pruneOrphanTransitions,
 } from "@/transitions";
 import { mediaTimeFromSeconds } from "@/wasm";
@@ -111,7 +112,35 @@ describe("transition timing", () => {
 			clip({ id: "b", start: 2, length: 4 }),
 			clip({ id: "c", start: 6, length: 2 }),
 		];
-		expect(findNearestCut({ elements, time: seconds(5) })?.to.id).toBe("c");
-		expect(findNearestCut({ elements: [], time: 0 })).toBeNull();
+		expect(findNearestJoin({ elements, time: seconds(5) })?.to.id).toBe("c");
+		expect(findNearestJoin({ elements: [], time: 0 })).toBeNull();
+	});
+
+	test("a small gap can take a transition, a big one can't", () => {
+		const elements = [
+			clip({ id: "a", start: 0, length: 2 }),
+			clip({ id: "b", start: 2.2, length: 2 }),
+			clip({ id: "c", start: 9, length: 2 }),
+		];
+		expect(findNearestJoin({ elements, time: seconds(9) })?.to.id).toBe("b");
+		expect(
+			findNearestJoin({ elements: elements.slice(1), time: 0 }),
+		).toBeNull();
+	});
+
+	test("adding a transition closes the gap and keeps later cuts", () => {
+		const elements = [
+			clip({ id: "a", start: 0, length: 2 }),
+			clip({ id: "b", start: 2.5, length: 2 }),
+			clip({ id: "c", start: 4.5, length: 2 }),
+		];
+		const transition = { type: "mix", duration: seconds(1) };
+		const updates = planTransition({ elements, elementId: "b", transition });
+		const next = elements.map((element) => ({
+			...element,
+			...updates.find((update) => update.elementId === element.id)?.patch,
+		}));
+		expect(getTrackCuts({ elements: next })).toHaveLength(2);
+		expect(getTrackTransitions({ elements: next })).toHaveLength(1);
 	});
 });

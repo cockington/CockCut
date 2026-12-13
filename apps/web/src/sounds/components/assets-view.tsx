@@ -242,7 +242,7 @@ function SoundEffectsView() {
 						<Button
 							variant="text"
 							size="icon"
-							className={cn(showCommercialOnly && "text-primary")}
+							className={cn(showCommercialOnly && "text-primary-ink")}
 						>
 							<HugeiconsIcon icon={FilterMailIcon} />
 						</Button>

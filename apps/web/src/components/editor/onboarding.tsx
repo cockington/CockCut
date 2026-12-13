@@ -1,10 +1,11 @@
 "use client";
 
 import { ArrowRightIcon } from "lucide-react";
+import Image from "next/image";
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { SOCIAL_LINKS } from "@/site/social";
 import { useLocalStorage } from "@/services/storage/use-local-storage";
+import { DEFAULT_LOGO_URL } from "@/site/brand";
 import { Button } from "../ui/button";
 import { Dialog, DialogBody, DialogContent, DialogTitle } from "../ui/dialog";
 
@@ -28,11 +29,9 @@ export function Onboarding() {
 	const getStepTitle = () => {
 		switch (step) {
 			case 0:
-				return "Welcome to cockcut! 🎉";
+				return "Welcome to cockcut! 🍌";
 			case 1:
-				return "⚠️ This is a super early beta!";
-			case 2:
-				return "🦋 Have fun testing!";
+				return "🔪 How to chop";
 			default:
 				return "cockcut Onboarding";
 		}
@@ -44,8 +43,9 @@ export function Onboarding() {
 				return (
 					<div className="space-y-5">
 						<div className="space-y-3">
-							<Title title="Welcome to cockcut! 🎉" />
-							<Description description="An open source CapCut alternative, built on OpenCut." />
+							<Image src={DEFAULT_LOGO_URL} alt="" width={120} height={120} />
+							<Title title={getStepTitle()} />
+							<Description description="The video editor with a-peel. Everything happens in your browser, so your videos stay on your computer." />
 						</div>
 						<NextButton onClick={handleNext}>Next</NextButton>
 					</div>
@@ -55,23 +55,10 @@ export function Onboarding() {
 					<div className="space-y-5">
 						<div className="space-y-3">
 							<Title title={getStepTitle()} />
-							<Description description="There's still a ton of things to do to make this editor amazing." />
-							<Description description="A lot of features are still missing. We're working hard to build them out!" />
-							<Description description="If you're curious, check out our roadmap [here](https://opencut.app/roadmap)" />
+							<Description description="Drag your clips onto the timeline, next to each other. Then open the Transitions tab and drag one onto the spot where two clips meet." />
+							<Description description="Projects are saved in this browser only, so export anything you care about." />
 						</div>
-						<NextButton onClick={handleNext}>Next</NextButton>
-					</div>
-				);
-			case 2:
-				return (
-					<div className="space-y-5">
-						<div className="space-y-3">
-							<Title title={getStepTitle()} />
-							<Description
-								description={`Join our [Discord](${SOCIAL_LINKS.discord}), chat with cool people and share feedback to help make OpenCut the best editor ever.`}
-							/>
-						</div>
-						<NextButton onClick={handleClose}>Finish</NextButton>
+						<NextButton onClick={handleClose}>Let me chop</NextButton>
 					</div>
 				);
 			default:
@@ -92,7 +79,7 @@ export function Onboarding() {
 }
 
 function Title({ title }: { title: string }) {
-	return <h2 className="text-lg font-bold md:text-xl">{title}</h2>;
+	return <h2 className="font-silly text-xl md:text-2xl">{title}</h2>;
 }
 
 function Description({ description }: { description: string }) {

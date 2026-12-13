@@ -263,7 +263,7 @@ function PresetItem({
 				disabled
 					? "cursor-not-allowed opacity-50"
 					: "hover:bg-foreground/5 cursor-pointer",
-				isActive && "bg-primary/5! text-primary",
+				isActive && "bg-primary/5! text-primary-ink",
 			)}
 		>
 			<div
@@ -277,7 +277,7 @@ function PresetItem({
 			<span
 				className={cn(
 					"text-[10px] leading-tight",
-					isActive ? "text-primary" : "text-muted-foreground",
+					isActive ? "text-primary-ink" : "text-muted-foreground",
 				)}
 			>
 				{preset.label}

@@ -13,7 +13,7 @@ export function ReactMarkdownWrapper({
 			components={{
 				a: ({ className: linkClassName, children, ...props }) => (
 					<a
-						className={cn("text-primary hover:underline", linkClassName)}
+						className={cn("text-primary-ink hover:underline", linkClassName)}
 						target="_blank"
 						rel="noopener noreferrer"
 						{...props}

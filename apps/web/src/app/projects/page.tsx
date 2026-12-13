@@ -38,7 +38,6 @@ import {
 	LeftToRightListDashIcon,
 	PlusSignIcon,
 	Search01Icon,
-	Video01Icon,
 	MoreHorizontalIcon,
 	Delete02Icon,
 	Copy01Icon,
@@ -47,6 +46,7 @@ import {
 	InformationCircleIcon,
 } from "@hugeicons/core-free-icons";
 import { OcVideoIcon } from "@/components/icons";
+import { DEFAULT_LOGO_URL } from "@/site/brand";
 import { Label } from "@/components/ui/label";
 import {
 	ContextMenu,
@@ -66,7 +66,6 @@ import { DeleteProjectDialog } from "@/project/components/delete-project-dialog"
 import { ProjectInfoDialog } from "@/project/components/project-info-dialog";
 import { RenameProjectDialog } from "@/project/components/rename-project-dialog";
 import { cn } from "@/utils/ui";
-import { ChangelogNotification } from "@/changelog/components/changelog-notification";
 const formatProjectDuration = ({
 	duration,
 }: {
@@ -107,7 +106,6 @@ export default function ProjectsPage() {
 		<div className="bg-background min-h-screen">
 			<MigrationDialog />
 			<StoragePersistenceDialog />
-			<ChangelogNotification />
 			<ProjectsHeader />
 			<ProjectsToolbar projectIds={projectsToDisplay.map((p) => p.id)} />
 			<main className="mx-auto px-4 pt-2 pb-6 flex flex-col gap-4">
@@ -290,7 +288,7 @@ function ProjectsToolbar({ projectIds }: { projectIds: string[] }) {
 							<HugeiconsIcon
 								icon={icon}
 								className={cn(
-									viewMode === mode ? "text-primary" : "text-muted-foreground",
+									viewMode === mode ? "text-primary-ink" : "text-muted-foreground",
 								)}
 							/>
 						</Button>
@@ -996,16 +994,11 @@ function EmptyState() {
 	return (
 		<div className="flex flex-col items-center justify-center gap-6 py-16 text-center">
 			<div className="flex flex-col items-center gap-2">
-				<div className="bg-muted/30 flex size-16 items-center justify-center rounded-full">
-					<HugeiconsIcon
-						icon={Video01Icon}
-						className="text-muted-foreground size-8"
-					/>
-				</div>
-				<h3 className="text-lg font-medium">No projects yet</h3>
+				<Image src={DEFAULT_LOGO_URL} alt="" width={128} height={128} />
+				<h3 className="font-silly text-2xl">No bananas here yet</h3>
 				<p className="text-muted-foreground max-w-md">
-					Start creating your first project. Import media, edit, and export your
-					videos. All privately.
+					Start your first project. Import some clips, chop them up and export.
+					Nothing gets uploaded.
 				</p>
 			</div>
 			<Button size="lg" className="gap-2" onClick={handleCreateProject}>

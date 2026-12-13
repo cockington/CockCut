@@ -10,13 +10,13 @@ import { Separator } from "@/components/ui/separator";
 import { SOCIAL_LINKS } from "@/site/social";
 
 export const metadata: Metadata = {
-	title: "Privacy Policy - OpenCut",
+	title: "Privacy Policy - cockcut",
 	description:
-		"Learn how OpenCut handles your data and privacy. Our commitment to protecting your information while you edit videos.",
+		"Learn how cockcut handles your data and privacy. Our commitment to protecting your information while you edit videos.",
 	openGraph: {
-		title: "Privacy Policy - OpenCut",
+		title: "Privacy Policy - cockcut",
 		description:
-			"Learn how OpenCut handles your data and privacy. Our commitment to protecting your information while you edit videos.",
+			"Learn how cockcut handles your data and privacy. Our commitment to protecting your information while you edit videos.",
 		type: "website",
 	},
 };
@@ -49,13 +49,10 @@ export default function PrivacyPage() {
 								too - nothing is uploaded
 							</li>
 							<li>
-								OpenCut does not currently require an account or login
+								cockcut does not currently require an account or login
 							</li>
 							<li>Project data stays on your device, not our servers</li>
-							<li>
-								We use anonymized analytics to improve the app, but no personal video
-								content is tracked
-							</li>
+							<li>There are no analytics or trackers</li>
 							<li>You can clear local data from your browser at any time</li>
 							<li>
 								We don&apos;t sell or share your data with anyone (we don&apos;t
@@ -63,12 +60,9 @@ export default function PrivacyPage() {
 							</li>
 						</ol>
 						<p className="mt-4">
-							Questions? Email us at{" "}
-							<a
-								href="mailto:oss@opencut.app"
-								className="text-primary hover:underline"
-							>
-								oss@opencut.app
+							Questions?{" "}
+							<a href={SOCIAL_LINKS.website} className="text-primary-ink underline">
+								Visit our website
 							</a>
 						</p>
 					</AccordionContent>
@@ -91,7 +85,7 @@ export default function PrivacyPage() {
 			<section className="flex flex-col gap-3">
 				<h2 className="text-2xl font-semibold">Accounts & Authentication</h2>
 				<p>
-					OpenCut does not currently offer user accounts, login, or Google
+					cockcut does not currently offer user accounts, login, or Google
 					sign-in.
 				</p>
 				<p>
@@ -108,21 +102,8 @@ export default function PrivacyPage() {
 			<section className="flex flex-col gap-3">
 				<h2 className="text-2xl font-semibold">Analytics</h2>
 				<p>
-					We use{" "}
-					<a
-						href="https://www.databuddy.cc"
-						target="_blank"
-						rel="noopener noreferrer"
-						className="text-primary hover:underline"
-					>
-						Databuddy
-					</a>{" "}
-					for basic, anonymized visitor counts. We do not track clicks,
-					interactions, or how you use the editor.
-				</p>
-				<p>
-					No personal information is collected, no individual users are tracked,
-					and no data that could identify you is stored.
+					There are none. Like most websites, our web server keeps a basic
+					access log (the page, the time, and technical details of the request).
 				</p>
 			</section>
 
@@ -142,22 +123,31 @@ export default function PrivacyPage() {
 
 			<section className="flex flex-col gap-3">
 				<h2 className="text-2xl font-semibold">Third-Party Services</h2>
-				<p>OpenCut integrates with these services:</p>
+				<p>Your browser contacts these services while you use cockcut:</p>
 				<ul className="list-disc space-y-2 pl-6">
 					<li>
-						<strong>Vercel:</strong> For hosting and content delivery
+						<strong>Cloudflare:</strong> delivers this site to you
 					</li>
 					<li>
-						<strong>Databuddy:</strong> For anonymized analytics
+						<strong>Google Fonts:</strong> sends the fonts you pick for text
+					</li>
+					<li>
+						<strong>Hugging Face:</strong> sends the speech model when you use
+						auto captions
+					</li>
+					<li>
+						<strong>Brandfetch:</strong> sends the app logos shown in the
+						preview guides
 					</li>
 				</ul>
+				<p>They see that your browser asked, but never your videos.</p>
 			</section>
 
 			<section className="flex flex-col gap-3">
 				<h2 className="text-2xl font-semibold">Your Rights</h2>
 				<p>You have complete control over your data:</p>
 				<ul className="list-disc space-y-2 pl-6">
-					<li>No account is required to use OpenCut today</li>
+					<li>No account is required to use cockcut today</li>
 					<li>Clear local storage to remove all saved projects</li>
 					<li>Contact us with any privacy concerns</li>
 				</ul>
@@ -166,7 +156,7 @@ export default function PrivacyPage() {
 			<section className="flex flex-col gap-3">
 				<h2 className="text-2xl font-semibold">Open Source Transparency</h2>
 				<p>
-					OpenCut is completely open source. You can review our code, see
+					cockcut is completely open source. You can review our code, see
 					exactly how we handle data, and even self-host the application if you
 					prefer.
 				</p>
@@ -176,7 +166,7 @@ export default function PrivacyPage() {
 						href={SOCIAL_LINKS.github}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="text-primary hover:underline"
+						className="text-primary-ink hover:underline"
 					>
 						GitHub
 					</a>
@@ -193,25 +183,18 @@ export default function PrivacyPage() {
 						href={`${SOCIAL_LINKS.github}/issues`}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="text-primary hover:underline"
+						className="text-primary-ink underline"
 					>
 						GitHub repository
-					</a>
-					, email us at{" "}
+					</a>{" "}
+					or visit{" "}
 					<a
-						href="mailto:oss@opencut.app"
-						className="text-primary hover:underline"
-					>
-						oss@opencut.app
-					</a>
-					, or reach out on{" "}
-					<a
-						href={SOCIAL_LINKS.x}
+						href={SOCIAL_LINKS.website}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="text-primary hover:underline"
+						className="text-primary-ink underline"
 					>
-						X (Twitter)
+						our website
 					</a>
 					.
 				</p>
@@ -220,7 +203,7 @@ export default function PrivacyPage() {
 			<Separator />
 
 			<p className="text-muted-foreground text-sm">
-				Last updated: March 15, 2026
+				Last updated: December 13, 2026
 			</p>
 		</BasePage>
 	);

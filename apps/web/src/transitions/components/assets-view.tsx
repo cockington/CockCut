@@ -7,7 +7,8 @@ import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
 import { useEditor } from "@/editor/use-editor";
 import {
 	buildTransition,
-	findNearestCut,
+	findNearestJoin,
+	NO_JOIN_MESSAGE,
 	TRANSITION_CATEGORIES,
 	TRANSITIONS,
 	type TransitionDefinition,
@@ -56,22 +57,17 @@ function TransitionItem({ transition }: { transition: TransitionDefinition }) {
 
 	const applyAtPlayhead = () => {
 		const { main } = editor.scenes.getActiveScene().tracks;
-		const cut = findNearestCut({
+		const cut = findNearestJoin({
 			elements: main.elements,
 			time: editor.playback.getCurrentTime(),
 		});
 		if (!cut) {
-			toast.info("Place two clips back to back on the main track first");
+			toast.info(NO_JOIN_MESSAGE);
 			return;
 		}
-		editor.timeline.setTransitions({
-			trackId: main.id,
-			transitions: [
-				{
-					elementId: cut.to.id,
-					transition: buildTransition({ type: transition.type }),
-				},
-			],
+		editor.timeline.addTransition({
+			elementId: cut.to.id,
+			transition: buildTransition({ type: transition.type }),
 		});
 	};
 

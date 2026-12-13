@@ -1,6 +1,8 @@
 {
 	"name": "cockcut",
-	"description": "A simple but powerful video editor that gets the job done. In your browser.",
+	"description": "The video editor with a-peel. In your browser.",
+	"theme_color": "#ffd91a",
+	"background_color": "#ffd91a",
 	"display": "standalone",
 	"start_url": "/",
 	"icons": [

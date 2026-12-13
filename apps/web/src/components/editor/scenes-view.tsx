@@ -148,7 +148,7 @@ export function ScenesView({ children }: { children: React.ReactNode }) {
 										"w-full justify-between font-normal",
 										currentScene?.id === scene.id &&
 											!isSelectMode &&
-											"border-primary !text-primary",
+											"border-primary !text-primary-ink",
 										isSelectMode &&
 											selectedScenes.has(scene.id) &&
 											"bg-accent border-foreground/30",

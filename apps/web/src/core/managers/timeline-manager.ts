@@ -32,6 +32,7 @@ import { BatchCommand } from "@/commands";
 import {
 	type ElementTransition,
 	omitTransition,
+	planTransition,
 	pruneOrphanTransitions,
 } from "@/transitions";
 import {
@@ -324,6 +325,24 @@ export class TimelineManager {
 		} else {
 			command.execute();
 		}
+	}
+
+	/** Adds a transition before a main-track clip, closing any gap there. */
+	addTransition({
+		elementId,
+		transition,
+	}: {
+		elementId: string;
+		transition: ElementTransition;
+	}): void {
+		const { main } = this.editor.scenes.getActiveScene().tracks;
+		this.updateElements({
+			updates: planTransition({
+				elements: main.elements,
+				elementId,
+				transition,
+			}).map((update) => ({ trackId: main.id, ...update })),
+		});
 	}
 
 	/** Pass `null` to remove the transition leading into a clip. */

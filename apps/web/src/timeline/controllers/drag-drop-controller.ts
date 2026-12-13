@@ -18,6 +18,11 @@ import { AddTrackCommand, InsertElementCommand } from "@/commands/timeline";
 import { BatchCommand } from "@/commands";
 import type { Command } from "@/commands/base-command";
 import { computeDropTarget } from "@/timeline/components/drop-target";
+import { getElementEdgeSnapPoints } from "@/timeline/element-snap-source";
+import {
+	getTimelineSnapThresholdInTicks,
+	resolveTimelineSnap,
+} from "@/timeline/snapping";
 import type { TimelineDragSource } from "@/timeline/drag-source";
 import type {
 	TrackType,
@@ -30,8 +35,13 @@ import type {
 import type { TimelineDragData } from "@/timeline/drag";
 import type { MediaAsset } from "@/media/types";
 import type { ProcessedMediaAsset } from "@/media/processing";
-import { findNearestCut } from "@/transitions";
-import { roundFrameTime, type MediaTime, TICKS_PER_SECOND } from "@/wasm";
+import { findNearestJoin } from "@/transitions";
+import {
+	mediaTime,
+	roundFrameTime,
+	type MediaTime,
+	TICKS_PER_SECOND,
+} from "@/wasm";
 
 // --- Config ---
 
@@ -60,16 +70,21 @@ export interface DragDropConfig {
 		elementId: string;
 		effectType: string;
 	}) => void;
+	isSnappingEnabled: () => boolean;
 	applyTransition: (args: {
-		trackId: string;
 		elementId: string;
 		transitionType: string;
 	}) => void;
+	/** The transition was dropped with no pair of clips to go between. */
+	rejectTransition: () => void;
 }
 
 export interface DragDropConfigRef {
 	readonly current: DragDropConfig;
 }
+
+/** Wider than for clips already on the timeline: the drag image hides the spot. */
+const ASSET_SNAP_THRESHOLD_PX = 20;
 
 // --- State ---
 
@@ -229,6 +244,11 @@ export class DragDropController {
 		const targetElementTypes = getTargetElementTypesForDrag({ dragData });
 
 		const sceneTracks = this.config.getSceneTracks();
+		const snappedStart = this.getSnappedStart({
+			mouseX: coords.mouseX,
+			duration,
+			tracks: sceneTracks,
+		});
 		const target = computeDropTarget({
 			elementType,
 			mouseX: coords.mouseX,
@@ -236,6 +256,7 @@ export class DragDropController {
 			tracks: sceneTracks,
 			playheadTime: this.config.getCurrentPlayheadTime(),
 			isExternalDrop: isExternal,
+			startTimeOverride: snappedStart ?? undefined,
 			elementDuration: duration,
 			pixelsPerSecond: BASE_TIMELINE_PIXELS_PER_SECOND,
 			zoomLevel: this.config.zoomLevel,
@@ -243,9 +264,10 @@ export class DragDropController {
 		});
 
 		const fps = this.config.getActiveProjectFps();
-		target.xPosition = fps
-			? roundFrameTime({ time: target.xPosition, fps })
-			: target.xPosition;
+		// Rounding a snapped position to a frame would reopen a tiny gap.
+		if (fps && target.xPosition !== snappedStart) {
+			target.xPosition = roundFrameTime({ time: target.xPosition, fps });
+		}
 
 		this.setOver({ dropTarget: target, elementType });
 		event.dataTransfer.dropEffect = "copy";
@@ -273,7 +295,10 @@ export class DragDropController {
 
 		try {
 			if (dragData) {
-				if (!currentTarget) return;
+				if (!currentTarget) {
+					if (dragData.type === "transition") this.config.rejectTransition();
+					return;
+				}
 				this.executeAssetDrop({ target: currentTarget, dragData });
 				return;
 			}
@@ -333,7 +358,49 @@ export class DragDropController {
 		};
 	}
 
-	/** Snaps to the closest cut on the main track, wherever the pointer is. */
+	/** Where the dragged item would start if its nearer end snapped to a clip. */
+	private getSnappedStart({
+		mouseX,
+		duration,
+		tracks,
+	}: {
+		mouseX: number;
+		duration: MediaTime;
+		tracks: SceneTracks;
+	}): MediaTime | null {
+		if (!this.config.isSnappingEnabled()) return null;
+		const { zoomLevel } = this.config;
+		const start = mediaTime({
+			ticks: Math.round(
+				Math.max(0, mouseX / (BASE_TIMELINE_PIXELS_PER_SECOND * zoomLevel)) *
+					TICKS_PER_SECOND,
+			),
+		});
+		const snapPoints = getElementEdgeSnapPoints({ tracks });
+		const maxSnapDistance = getTimelineSnapThresholdInTicks({
+			zoomLevel,
+			snapThresholdPx: ASSET_SNAP_THRESHOLD_PX,
+		});
+		const atStart = resolveTimelineSnap({
+			targetTime: start,
+			snapPoints,
+			maxSnapDistance,
+		});
+		const atEnd = resolveTimelineSnap({
+			targetTime: mediaTime({ ticks: start + duration }),
+			snapPoints,
+			maxSnapDistance,
+		});
+		if (atStart.snapPoint && atStart.snapDistance <= atEnd.snapDistance) {
+			return atStart.snappedTime;
+		}
+		const fromEnd = atEnd.snappedTime - duration;
+		return atEnd.snapPoint && fromEnd >= 0
+			? mediaTime({ ticks: fromEnd })
+			: null;
+	}
+
+	/** Goes to the closest join on the main track, wherever the pointer is. */
 	private getTransitionDropTarget({
 		mouseX,
 	}: {
@@ -343,7 +410,7 @@ export class DragDropController {
 		const pointerTime =
 			(mouseX / (BASE_TIMELINE_PIXELS_PER_SECOND * this.config.zoomLevel)) *
 			TICKS_PER_SECOND;
-		const cut = findNearestCut({
+		const cut = findNearestJoin({
 			elements: main.elements,
 			time: pointerTime,
 		});
@@ -419,7 +486,7 @@ export class DragDropController {
 			case "transition":
 				if (target.targetElement) {
 					this.config.applyTransition({
-						...target.targetElement,
+						elementId: target.targetElement.elementId,
 						transitionType: dragData.transitionType,
 					});
 				}

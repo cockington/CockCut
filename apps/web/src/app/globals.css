@@ -8,84 +8,85 @@
 @plugin "tailwindcss-animate";
 
 :root {
-  --background: hsl(0, 0%, 100%);
-  --foreground: hsl(0 0% 11%);
-  --card: hsl(0, 0%, 100%);
-  --card-foreground: hsl(0 0% 11%);
-  --popover: hsl(0, 0%, 100%);
-  --popover-hover: hsl(0, 0%, 96%);
-  --popover-foreground: hsl(0 0% 2%);
-  --primary: hsl(200, 90%, 52%);
-  --primary-foreground: hsl(0, 0%, 100%);
-  --secondary: hsl(204, 100%, 97%);
-  --secondary-border: hsl(204, 100%, 94%);
-  --secondary-foreground: hsl(200, 98%, 39%);
-  --muted: hsl(0 0% 85.1%);
-  --muted-foreground: hsl(0 0% 50%);
-  --accent: hsl(0, 0%, 96%);
-  --accent-foreground: hsl(0 0% 2%);
+  --background: hsl(50 100% 58%);
+  --foreground: hsl(34 85% 9%);
+  --card: hsl(51 100% 70%);
+  --card-foreground: hsl(34 85% 9%);
+  --popover: hsl(52 100% 90%);
+  --popover-hover: hsl(50 100% 78%);
+  --popover-foreground: hsl(34 85% 9%);
+  --primary: hsl(40 100% 46%);
+  --primary-foreground: hsl(34 85% 9%);
+  --secondary: hsl(50 100% 80%);
+  --secondary-border: hsl(46 95% 60%);
+  --secondary-foreground: hsl(30 95% 24%);
+  --muted: hsl(47 85% 70%);
+  --muted-foreground: hsl(36 80% 21%);
+  --accent: hsl(48 100% 72%);
+  --accent-foreground: hsl(34 85% 9%);
   --destructive: hsl(0, 83%, 50%);
   --destructive-foreground: hsl(0, 0%, 100%);
   --constructive: hsl(141, 71%, 48%);
   --constructive-foreground: hsl(0, 0%, 100%);
   --caution: hsl(38, 92%, 50%);
   --caution-foreground: hsl(0, 0%, 10%);
-  --border: hsl(0 0% 91%);
-  --input: hsl(0, 0%, 100%);
-  --ring: hsl(0, 0%, 55%);
+  --border: hsl(43 90% 45%);
+  --input: hsl(52 100% 92%);
+  --ring: hsl(34 85% 25%);
   --chart-1: hsl(220 70% 50%);
   --chart-2: hsl(160 60% 45%);
   --chart-3: hsl(30 80% 55%);
   --chart-4: hsl(280 65% 60%);
   --chart-5: hsl(340 75% 55%);
-  --sidebar-background: hsl(0 0% 96.1%);
-  --sidebar-foreground: hsl(0 0% 2%);
+  --sidebar-background: hsl(51 100% 85%);
+  --sidebar-foreground: hsl(34 85% 9%);
   --sidebar-primary: hsl(0 0% 2%);
   --sidebar-primary-foreground: hsl(0 0% 91%);
   --sidebar-accent: hsl(0 0% 85.1%);
   --sidebar-accent-foreground: hsl(0 0% 2%);
   --sidebar-border: hsl(0 0% 85.1%);
   --sidebar-ring: hsl(0 0% 16.9%);
-  --sidebar: hsl(0 0% 98%);
+  --sidebar: hsl(51 100% 88%);
+  --primary-ink: hsl(30 100% 26%);
 }
 
 .panel {
-  --background: hsl(210, 20%, 98%);
-  --foreground: hsl(0 0% 13%);
-  --card: hsl(0, 0%, 98%);
-  --card-foreground: hsl(0 0% 13%);
-  --primary-foreground: hsl(0, 0%, 98%);
-  --secondary: hsl(204, 100%, 95%);
-  --secondary-border: hsl(204, 100%, 92%);
-  --secondary-foreground: hsl(200, 98%, 37%);
-  --muted: hsl(0 0% 83.1%);
-  --muted-foreground: hsl(0 0% 48%);
-  --accent: hsl(0, 0%, 93%);
-  --accent-foreground: hsl(0 0% 5%);
+  --background: hsl(52 100% 91%);
+  --foreground: hsl(34 80% 11%);
+  --card: hsl(52 100% 94%);
+  --card-foreground: hsl(34 80% 11%);
+  --primary-foreground: hsl(34 85% 9%);
+  --secondary: hsl(50 100% 80%);
+  --secondary-border: hsl(46 90% 64%);
+  --secondary-foreground: hsl(30 95% 24%);
+  --muted: hsl(48 80% 76%);
+  --muted-foreground: hsl(36 60% 29%);
+  --accent: hsl(49 100% 79%);
+  --accent-foreground: hsl(34 85% 9%);
   --destructive-foreground: hsl(0, 0%, 98%);
   --constructive-foreground: hsl(0, 0%, 98%);
-  --border: hsl(0 0% 87%);
-  --input: hsl(0 0% 93%);
-  --ring: hsl(0, 0%, 53%);
+  --border: hsl(46 80% 68%);
+  --input: hsl(50 100% 82%);
+  --ring: hsl(36 70% 35%);
 }
 
 .dark {
-  --background: hsl(0, 0%, 5%);
-  --foreground: hsl(0 0% 87%);
-  --card: hsl(0, 0%, 5%);
-  --card-foreground: hsl(0 0% 87%);
-  --popover: hsl(0, 0%, 5%);
-  --popover-hover: hsl(0, 0%, 13%);
-  --popover-foreground: hsl(0 0% 95%);
-  --secondary: hsl(204, 100%, 12%);
-  --secondary-border: hsl(204, 100%, 15%);
-  --secondary-foreground: hsl(200, 98%, 61%);
-  --muted: hsl(0 0% 20%);
-  --accent: hsl(0, 0%, 14%);
-  --accent-foreground: hsl(0 0% 95%);
-  --border: hsl(0 0% 16%);
-  --input: hsl(0 0% 5%);
-  --ring: hsl(0, 0%, 50%);
+  --background: hsl(38 75% 6%);
+  --foreground: hsl(50 100% 80%);
+  --card: hsl(38 70% 9%);
+  --card-foreground: hsl(50 100% 80%);
+  --popover: hsl(38 65% 10%);
+  --popover-hover: hsl(40 65% 17%);
+  --popover-foreground: hsl(50 100% 84%);
+  --secondary: hsl(44 80% 15%);
+  --secondary-border: hsl(44 80% 22%);
+  --secondary-foreground: hsl(49 100% 66%);
+  --muted: hsl(40 50% 22%);
+  --accent: hsl(40 65% 17%);
+  --accent-foreground: hsl(50 100% 84%);
+  --border: hsl(42 65% 21%);
+  --input: hsl(38 70% 10%);
+  --ring: hsl(48 80% 50%);
   --caution: hsl(38, 92%, 60%);
   --caution-foreground: hsl(0, 0%, 10%);
   --sidebar-background: hsl(0 0% 8%);
@@ -97,22 +98,26 @@
   --sidebar-border: hsl(0 0% 20%);
   --sidebar-ring: hsl(0 0% 83.1%);
   --sidebar: hsl(0 0% 6%);
+  --primary: hsl(49 100% 52%);
+  --primary-ink: hsl(49 100% 58%);
+  --muted-foreground: hsl(46 45% 62%);
 }
 
 .dark .panel {
-  --background: hsl(0 0% 10%);
-  --foreground: hsl(0 0% 85%);
-  --card: hsl(0, 0%, 10%);
-  --card-foreground: hsl(0 0% 85%);
-  --secondary: hsl(204, 67%, 9%);
-  --secondary-border: hsl(204, 100%, 14%);
-  --secondary-foreground: hsl(200, 98%, 63%);
-  --muted: hsl(0 0% 22%);
-  --accent: hsl(0, 0%, 15%);
-  --accent-foreground: hsl(0 0% 93%);
-  --border: hsl(0 0% 18%);
-  --input: hsl(0 0% 22%);
-  --ring: hsl(0, 0%, 52%);
+  --background: hsl(38 60% 11%);
+  --foreground: hsl(50 90% 82%);
+  --card: hsl(38 60% 12%);
+  --card-foreground: hsl(50 90% 82%);
+  --secondary: hsl(44 75% 17%);
+  --secondary-border: hsl(44 75% 25%);
+  --secondary-foreground: hsl(49 100% 66%);
+  --muted: hsl(40 45% 25%);
+  --accent: hsl(40 60% 20%);
+  --accent-foreground: hsl(50 100% 84%);
+  --border: hsl(42 55% 23%);
+  --input: hsl(40 50% 20%);
+  --ring: hsl(48 80% 50%);
+  --muted-foreground: hsl(46 40% 62%);
 }
 
 @layer base {
@@ -151,6 +156,7 @@
 
   /* Typography */
   --font-sans: var(--font-inter), sans-serif;
+  --font-silly: var(--font-titan), sans-serif;
 
   /* Font sizes */
   --text-xs: 0.72rem;
@@ -176,6 +182,8 @@
   --color-popover-foreground: var(--popover-foreground);
 
   --color-primary: var(--primary);
+  /* Readable as text, where the plain yellow would not be */
+  --color-primary-ink: var(--primary-ink);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-border: var(--secondary-border);
@@ -287,5 +295,65 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/* Landing page bananas */
+@keyframes banana-fall {
+  from {
+    transform: translateY(-15vh) rotate(0deg);
+  }
+  to {
+    transform: translateY(115vh) rotate(var(--spin, 540deg));
+  }
+}
+
+@keyframes banana-wobble {
+  0%,
+  100% {
+    transform: rotate(-5deg) scale(1);
+  }
+  50% {
+    transform: rotate(6deg) scale(1.04);
+  }
+}
+
+@keyframes banana-chop {
+  0% {
+    transform: scale(1);
+  }
+  25% {
+    transform: scale(1.25, 0.7) rotate(-10deg);
+  }
+  60% {
+    transform: scale(0.88, 1.16) rotate(12deg);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes banana-burst {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy)))
+      rotate(var(--spin));
+  }
+}
+
+@keyframes banana-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banana-motion,
+  .banana-motion * {
+    animation: none !important;
   }
 }

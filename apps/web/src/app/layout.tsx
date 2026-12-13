@@ -2,12 +2,16 @@ import { ThemeProvider } from "next-themes";
 import Script from "next/script";
 import "./globals.css";
 import { Toaster } from "../components/ui/sonner";
-import { ChangelogNotification } from "@/changelog/components/changelog-notification";
 import { TooltipProvider } from "../components/ui/tooltip";
 import { baseMetaData } from "./metadata";
-import { Inter } from "next/font/google";
+import { Inter, Titan_One } from "next/font/google";
 
 const siteFont = Inter({ subsets: ["latin"] });
+const sillyFont = Titan_One({
+	subsets: ["latin"],
+	weight: "400",
+	variable: "--font-titan",
+});
 
 export const metadata = baseMetaData;
 
@@ -29,10 +33,10 @@ export default function RootLayout({
 					</>
 				)}
 			</head>
-			<body className={`${siteFont.className} font-sans antialiased`}>
+			<body className={`${siteFont.className} ${sillyFont.variable} font-sans antialiased`}>
 				<ThemeProvider
 					attribute="class"
-					defaultTheme="system"
+					defaultTheme="light"
 					disableTransitionOnChange={true}
 				>
 					<TooltipProvider>

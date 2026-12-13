@@ -39,7 +39,7 @@ export function BasePage({
 			>
 				{title && description && (
 					<div className="flex flex-col gap-8 text-center">
-						<h1 className="text-5xl font-bold tracking-tight md:text-6xl">
+						<h1 className="font-silly text-5xl md:text-6xl">
 							{title}
 						</h1>
 						<p className="text-muted-foreground mx-auto max-w-2xl text-xl leading-relaxed">
