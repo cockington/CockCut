@@ -112,7 +112,7 @@ Export opens a window with everything about the file, and remembers the choices:
 
 - **Video**: MP4 (H.264, H.265, AV1), MOV (H.264, H.265) or WebM (VP9, AV1), from 480p to 4K and from 24 to 60 fps. The scene is drawn at the size you choose, so text and shapes are sharp in 4K even if the project is smaller. Quality has four steps or a bitrate of your own.
 - **GIF**: up to 720p and 25 fps, with its own colours for each frame. Transparent projects can stay transparent.
-- **Sound only**: M4A, WAV or OGG.
+- **Sound only**: MP3, M4A, WAV or OGG. MP3s are written by the [LAME encoder](https://lame.sourceforge.io/) (LGPL), through [@mediabunny/mp3-encoder](https://www.npmjs.com/package/@mediabunny/mp3-encoder) (MPL-2.0).
 - **Part of the video**: drag the ends, or use the playhead or the selected clips.
 - **Cover**: any frame or a picture of yours. It is saved with the project, shown in the project list, put inside MP4 and MOV files, and can be downloaded as a JPG or used as the first frame.
 

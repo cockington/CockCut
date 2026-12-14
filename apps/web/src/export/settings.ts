@@ -38,13 +38,24 @@ export const GIF_RESOLUTIONS = [
 export const VIDEO_FRAME_RATES = [24, 25, 30, 50, 60];
 export const GIF_FRAME_RATES = [10, 15, 20, 25];
 
-/** What AAC encoders accept everywhere. */
-export const AUDIO_BITRATES = [96_000, 128_000, 192_000];
+/** AAC encoders don't take more than this everywhere. */
+const AUDIO_BITRATES = [96_000, 128_000, 192_000];
+const HIGH_AUDIO_BITRATE = 320_000;
 export const DEFAULT_AUDIO_BITRATE = 192_000;
 export const AUDIO_SAMPLE_RATE = 44_100;
 
 export const MIN_BITRATE = 1_000_000;
 export const MAX_BITRATE = 100_000_000;
+
+export function getAudioBitrates({
+	format,
+}: {
+	format: AudioFormat;
+}): number[] {
+	return format === "mp3" || format === "ogg"
+		? [...AUDIO_BITRATES, HIGH_AUDIO_BITRATE]
+		: AUDIO_BITRATES;
+}
 
 /** Encoders and graphics cards stop around here. */
 const MAX_SIDE = 7680;

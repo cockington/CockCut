@@ -9,7 +9,7 @@ export const EXPORT_QUALITY_VALUES = [
 export type ExportQuality = (typeof EXPORT_QUALITY_VALUES)[number];
 
 export const VIDEO_FORMATS = ["mp4", "mov", "webm"] as const;
-export const AUDIO_FORMATS = ["m4a", "wav", "ogg"] as const;
+export const AUDIO_FORMATS = ["mp3", "m4a", "wav", "ogg"] as const;
 export type VideoFormat = (typeof VIDEO_FORMATS)[number];
 export type AudioFormat = (typeof AUDIO_FORMATS)[number];
 export type ExportFormat = VideoFormat | AudioFormat | "gif";

@@ -1,9 +1,11 @@
 import {
 	type AudioCodec,
 	AudioBufferSource,
+	canEncodeAudio,
 	getFirstEncodableAudioCodec,
 	Mp4OutputFormat,
 	MovOutputFormat,
+	Mp3OutputFormat,
 	OggOutputFormat,
 	Output,
 	type OutputFormat,
@@ -31,6 +33,7 @@ const PREFERRED_AUDIO_CODECS: Record<VideoFormat | AudioFormat, AudioCodec[]> =
 		mp4: ["aac", "opus"],
 		mov: ["aac", "pcm-s16"],
 		webm: ["opus"],
+		mp3: ["mp3"],
 		m4a: ["aac"],
 		wav: ["pcm-s16"],
 		ogg: ["opus"],
@@ -54,11 +57,20 @@ function createFormat({
 			return new MovOutputFormat({ fastStart, metadataFormat: "mdir" });
 		case "webm":
 			return new WebMOutputFormat();
+		case "mp3":
+			return new Mp3OutputFormat();
 		case "wav":
 			return new WavOutputFormat();
 		case "ogg":
 			return new OggOutputFormat();
 	}
+}
+
+/** Browsers can't write MP3, so LAME does it. It is only loaded when needed. */
+async function prepareMp3(): Promise<void> {
+	if (await canEncodeAudio("mp3")) return;
+	const { registerMp3Encoder } = await import("@mediabunny/mp3-encoder");
+	registerMp3Encoder();
 }
 
 async function createAudioSource({
@@ -70,6 +82,7 @@ async function createAudioSource({
 	audio: AudioBuffer;
 	bitrate: number;
 }): Promise<AudioBufferSource> {
+	if (format === "mp3") await prepareMp3();
 	const codec = await getFirstEncodableAudioCodec(
 		PREFERRED_AUDIO_CODECS[format],
 		{

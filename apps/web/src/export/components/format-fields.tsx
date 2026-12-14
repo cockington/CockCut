@@ -14,11 +14,11 @@ import {
 import { Switch } from "@/components/ui/switch";
 import type { ExportCodec, ExportQuality } from "@/export";
 import {
-	AUDIO_BITRATES,
 	CODEC_LABELS,
 	FORMAT_CODECS,
 	GIF_FRAME_RATES,
 	GIF_RESOLUTIONS,
+	getAudioBitrates,
 	getExportSize,
 	MAX_BITRATE,
 	MIN_BITRATE,
@@ -308,17 +308,26 @@ export function AudioFields() {
 				label="Format"
 				value={audio.format}
 				options={[
+					{ value: "mp3", label: "MP3" },
 					{ value: "m4a", label: "M4A (AAC)" },
 					{ value: "wav", label: "WAV (no loss)" },
 					{ value: "ogg", label: "OGG (Opus)" },
 				]}
-				onChange={(format) => setAudio({ format })}
+				onChange={(format) =>
+					setAudio({
+						format,
+						bitrate: Math.min(
+							audio.bitrate,
+							...getAudioBitrates({ format }).slice(-1),
+						),
+					})
+				}
 			/>
 			{audio.format !== "wav" && (
 				<SelectField
 					label="Quality"
 					value={String(audio.bitrate)}
-					options={AUDIO_BITRATES.map((value) => ({
+					options={getAudioBitrates({ format: audio.format }).map((value) => ({
 						value: String(value),
 						label: `${value / 1000} kbps`,
 					}))}
