@@ -18,13 +18,24 @@ import { doesElementHaveEnabledAudio } from "@/timeline/audio-separation";
 import { canElementHaveAudio, hasMediaId } from "@/timeline/element-utils";
 import { canTrackHaveAudio } from "@/timeline";
 import { mediaSupportsAudio } from "@/media/media-utils";
-import { getSourceTimeAtClipTime, renderRetimedBuffer } from "@/retime";
+import {
+	getSourceTimeAtClipTime,
+	renderRetimedBuffer,
+	scaleRetime,
+} from "@/retime";
 import { Input, ALL_FORMATS, BlobSource, AudioBufferSink } from "mediabunny";
 import { TICKS_PER_SECOND } from "@/wasm";
 import {
 	computeRmsBuckets,
 	type SampleBucket,
 } from "@/media/waveform-summary";
+
+/** The timeline counts in ticks, and everything about sound in seconds. */
+const getRetimeInSeconds = ({
+	element: { retime },
+}: {
+	element: AudioCapableElement;
+}) => scaleRetime({ retime, by: 1 / TICKS_PER_SECOND });
 
 const MAX_AUDIO_CHANNELS = 2;
 const EXPORT_SAMPLE_RATE = 44100;
@@ -170,7 +181,7 @@ export async function collectAudioElements({
 							localTime: 0,
 						}),
 						muted: isElementMuted({ element }),
-						retime: element.retime,
+						retime: getRetimeInSeconds({ element }),
 					};
 				}),
 			);
@@ -199,7 +210,7 @@ export async function collectAudioElements({
 							localTime: 0,
 						}),
 						muted: isElementMuted({ element }),
-						retime: element.retime,
+						retime: getRetimeInSeconds({ element }),
 					};
 				}),
 			);
@@ -389,7 +400,7 @@ async function fetchLibraryAudioSource({
 			trimStart: element.trimStart / TICKS_PER_SECOND,
 			trimEnd: element.trimEnd / TICKS_PER_SECOND,
 			volume,
-			retime: element.retime,
+			retime: getRetimeInSeconds({ element }),
 		};
 	} catch (error) {
 		console.warn("Failed to fetch library audio:", error);
@@ -422,13 +433,13 @@ async function fetchLibraryAudioClip({
 			id: element.id,
 			sourceKey: element.id,
 			file,
-			startTime: element.startTime,
-			duration: element.duration,
-			trimStart: element.trimStart,
-			trimEnd: element.trimEnd,
+			startTime: element.startTime / TICKS_PER_SECOND,
+			duration: element.duration / TICKS_PER_SECOND,
+			trimStart: element.trimStart / TICKS_PER_SECOND,
+			trimEnd: element.trimEnd / TICKS_PER_SECOND,
 			volume,
 			muted,
-			retime: element.retime,
+			retime: getRetimeInSeconds({ element }),
 		};
 	} catch (error) {
 		console.warn("Failed to fetch library audio:", error);
@@ -453,7 +464,7 @@ function collectMediaAudioSource({
 		trimStart: element.trimStart / TICKS_PER_SECOND,
 		trimEnd: element.trimEnd / TICKS_PER_SECOND,
 		volume,
-		retime: element.retime,
+		retime: getRetimeInSeconds({ element }),
 	};
 }
 
@@ -479,7 +490,7 @@ function collectMediaAudioClip({
 		trimEnd: element.trimEnd / TICKS_PER_SECOND,
 		volume,
 		muted,
-		retime: element.retime,
+		retime: getRetimeInSeconds({ element }),
 	};
 }
 

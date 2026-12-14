@@ -17,6 +17,14 @@ interface VideoSinkData {
 	prefetchPromise: Promise<void> | null;
 }
 
+interface FrameRequest {
+	mediaId: string;
+	file: File;
+	time: number;
+	/** Separate decoder position, for reading one file in two places at once. */
+	lane?: number;
+}
+
 const DECODER_LANES = 2;
 
 function getLaneKey({
@@ -35,18 +43,22 @@ export class VideoCache {
 	private frameChain = new Map<string, Promise<unknown>>();
 	private latestRequests = new Map<string, number>();
 
-	async getFrameAt({
+	async getFrameAt(request: FrameRequest): Promise<WrappedCanvas | null> {
+		const frames = await this.getFramesAt(request);
+		return frames?.current ?? null;
+	}
+
+	/** The frame at that time and, when asked for, the one that follows it. */
+	async getFramesAt({
 		mediaId: assetId,
 		file,
 		time,
 		lane = 0,
-	}: {
-		mediaId: string;
-		file: File;
-		time: number;
-		/** Separate decoder position, for reading one file in two places at once. */
-		lane?: number;
-	}): Promise<WrappedCanvas | null> {
+		withNext = false,
+	}: FrameRequest & { withNext?: boolean }): Promise<{
+		current: WrappedCanvas;
+		next: WrappedCanvas | null;
+	} | null> {
 		const mediaId = getLaneKey({ mediaId: assetId, lane });
 		await this.ensureSink({ mediaId, file });
 
@@ -56,13 +68,18 @@ export class VideoCache {
 		this.latestRequests.set(mediaId, time);
 
 		const previous = this.frameChain.get(mediaId) ?? Promise.resolve();
-		const current = previous.then(() => {
+		const current = previous.then(async () => {
 			// Skip seeks that a later one has replaced. A clip and its blurred
 			// background ask for the same time, and both need the real frame.
 			if (this.latestRequests.get(mediaId) !== time) {
-				return sinkData.currentFrame ?? null;
+				return sinkData.currentFrame
+					? { current: sinkData.currentFrame, next: null }
+					: null;
 			}
-			return this.resolveFrame({ sinkData, time });
+			const frame = await this.resolveFrame({ sinkData, time });
+			if (!frame) return null;
+			if (withNext) await sinkData.prefetchPromise;
+			return { current: frame, next: withNext ? sinkData.nextFrame : null };
 		});
 		this.frameChain.set(
 			mediaId,
@@ -298,6 +315,7 @@ export class VideoCache {
 			const sink = new CanvasSink(videoTrack, {
 				poolSize: 3,
 				fit: "contain",
+				alpha: await videoTrack.canBeTransparent(),
 			});
 
 			this.sinks.set(mediaId, {

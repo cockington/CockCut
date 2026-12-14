@@ -42,6 +42,8 @@ import type {
 } from "@/timeline";
 import type { MediaAsset } from "@/media/types";
 import { mediaSupportsAudio } from "@/media/media-utils";
+import { scaleRetime } from "@/retime";
+import { getSpeedLabel } from "@/speed/label";
 import {
 	canToggleSourceAudio,
 	getSourceAudioActionLabel,
@@ -1016,10 +1018,18 @@ function AudioElementContent({
 			}),
 		[element],
 	);
+	const retimeInSeconds = useMemo(
+		() => scaleRetime({ retime: element.retime, by: 1 / TICKS_PER_SECOND }),
+		[element.retime],
+	);
 	if (audioBuffer || audioUrl || sourceFile) {
 		return (
 			<div className="group/audio relative size-full">
-				<MediaElementHeader name={mediaLabel} hasFade={false} />
+				<MediaElementHeader
+					name={mediaLabel}
+					speed={getSpeedLabel({ element })}
+					hasFade={false}
+				/>
 				<div className="absolute inset-x-0 top-5 bottom-0 overflow-hidden">
 					<AudioWaveform
 						sourceKey={sourceKey}
@@ -1029,7 +1039,7 @@ function AudioElementContent({
 						gainSamples={gainSamples}
 						pixelsPerSecond={pixelsPerSecond}
 						clipDurationSec={element.duration / TICKS_PER_SECOND}
-						retime={element.retime}
+						retime={retimeInSeconds}
 						sourceStartSec={element.trimStart / TICKS_PER_SECOND}
 						color={TIMELINE_TRACK_THEME.audio.waveformColor}
 					/>
@@ -1127,6 +1137,7 @@ function TiledMediaContent({
 						<EffectsButton element={element} track={track} />
 					) : null
 				}
+				speed={element.type === "video" ? getSpeedLabel({ element }) : null}
 				hasFade={true}
 			/>
 		</>
@@ -1136,10 +1147,12 @@ function TiledMediaContent({
 function MediaElementHeader({
 	name,
 	leading,
+	speed,
 	hasFade,
 }: {
 	name?: string | null;
 	leading?: ReactNode;
+	speed?: string | null;
 	hasFade?: boolean;
 }) {
 	if (!name && !leading) {
@@ -1154,6 +1167,11 @@ function MediaElementHeader({
 			)}
 		>
 			{leading && <div className="pl-1">{leading}</div>}
+			{speed && (
+				<span className="shrink-0 pl-1.5 text-[0.6rem] leading-tight font-medium text-white">
+					{speed}
+				</span>
+			)}
 			{name && (
 				<span className="truncate px-1.5 text-[0.6rem] leading-tight text-white/75">
 					{name}

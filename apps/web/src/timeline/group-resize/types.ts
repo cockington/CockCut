@@ -21,6 +21,8 @@ export interface GroupResizeUpdate extends ElementRef {
 		trimEnd: MediaTime;
 		startTime: MediaTime;
 		duration: MediaTime;
+		/** Only when the start moves along a speed curve. */
+		retime?: RetimeConfig;
 	};
 }
 

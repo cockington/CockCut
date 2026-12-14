@@ -15,7 +15,13 @@ import {
 	resolveEffectPasses,
 } from "@/effects";
 import type { ActiveLook, Effect, EffectPass } from "@/effects/types";
-import { getSourceTimeAtClipTime } from "@/retime";
+import { frameRateToFloat } from "@/fps/utils";
+import { getEffectiveRateAt, getSourceTimeAtClipTime } from "@/retime";
+import {
+	interpolateFrames,
+	needsMoreFrames,
+	type VideoFrame,
+} from "@/services/frame-interpolation/service";
 import {
 	DEFAULT_GRAPHIC_SOURCE_SIZE,
 	resolveGraphicElementParamsAtTime,
@@ -99,6 +105,60 @@ export function getClipSourceTicks({
 		0,
 		Math.min(sourceTicks, sourceEnd - SOURCE_END_MARGIN_TICKS),
 	);
+}
+
+/** What a video shows at a moment of its clip. */
+async function getClipFrame({
+	params,
+	clipTime,
+	context,
+}: {
+	params: {
+		mediaId: string;
+		file: File;
+		placement?: ClipPlacement;
+		duration: number;
+		timeOffset: number;
+		trimStart: number;
+		trimEnd: number;
+		retime?: RetimeConfig;
+	};
+	clipTime: number;
+	context: ResolveContext;
+}): Promise<VideoFrame | null> {
+	const { mediaId, file, placement, retime } = params;
+	const time = mediaTimeToSeconds({
+		time: roundMediaTime({ time: getClipSourceTicks({ ...params, clipTime }) }),
+	});
+	const smoothing = retime?.smoothing;
+	const frames = await videoCache.getFramesAt({
+		mediaId,
+		file,
+		time,
+		lane: placement?.decoderLane,
+		withNext: smoothing !== undefined,
+	});
+	if (!frames) return null;
+	const { current, next } = frames;
+	if (
+		!smoothing ||
+		!next ||
+		!needsMoreFrames({
+			rate: getEffectiveRateAt({ clipTime, retime }),
+			frameDuration: next.timestamp - current.timestamp,
+			fps: frameRateToFloat(context.renderer.fps),
+		})
+	) {
+		return current;
+	}
+	return interpolateFrames({
+		clipKey: `${mediaId}:${params.timeOffset}:${params.trimStart}`,
+		mediaId,
+		from: current,
+		to: next,
+		time,
+		smoothing,
+	});
 }
 
 type ResolveContext = {
@@ -306,13 +366,7 @@ async function resolveVideoNode({
 		return null;
 	}
 
-	const sourceTimeTicks = getClipSourceTicks({ ...node.params, clipTime });
-	const frame = await videoCache.getFrameAt({
-		mediaId: node.params.mediaId,
-		lane: node.params.placement?.decoderLane,
-		file: node.params.file,
-		time: mediaTimeToSeconds({ time: roundMediaTime({ time: sourceTimeTicks }) }),
-	});
+	const frame = await getClipFrame({ params: node.params, clipTime, context });
 	if (!frame) {
 		return null;
 	}
@@ -506,7 +560,11 @@ async function resolveBlurBackgroundNode({
 		return null;
 	}
 
-	const backdropSource = await resolveBackdropSource({ node, clipTime });
+	const backdropSource = await resolveBackdropSource({
+		node,
+		clipTime,
+		context,
+	});
 	if (!backdropSource) {
 		return null;
 	}
@@ -531,18 +589,14 @@ async function resolveBlurBackgroundNode({
 async function resolveBackdropSource({
 	node,
 	clipTime,
+	context,
 }: {
 	node: BlurBackgroundNode;
 	clipTime: number;
+	context: ResolveContext;
 }): Promise<BackdropSource | null> {
 	if (node.params.mediaType === "video") {
-		const sourceTimeTicks = getClipSourceTicks({ ...node.params, clipTime });
-		const frame = await videoCache.getFrameAt({
-			mediaId: node.params.mediaId,
-			lane: node.params.placement?.decoderLane,
-			file: node.params.file,
-			time: mediaTimeToSeconds({ time: roundMediaTime({ time: sourceTimeTicks }) }),
-		});
+		const frame = await getClipFrame({ params: node.params, clipTime, context });
 		if (!frame) {
 			return null;
 		}

@@ -64,6 +64,18 @@ The Captions tab writes down what is said, with the time of every word.
 
 The speech model runs in the browser: 145, 300 or 760 MB, downloaded once. It is all in `apps/web/src/subtitles` and `apps/web/src/transcription`.
 
+## Speed
+
+Select a video or sound and open the Speed tab on the right.
+
+- **Normal**: one speed for the whole clip, from 0.01x to 100x.
+- **Curve**: 18 ready-made speed curves, the first six named after CapCut's (Montage, Hero, Bullet, Jump Cut, Flash In and Flash Out), or your own. Click the graph to add a point, drag to change it and double-click to remove it.
+- **Change pitch**: turn it off to keep voices sounding the same at any speed, on a curve too.
+- **Smooth slow motion**: makes the frames a slowed video doesn't have, by blending two or by following what moves (optical flow).
+- **Play in reverse**: picture and sound. It writes a reversed copy to Media first, and turning it off brings the original back.
+
+Clips that come right after stay attached. It is in `apps/web/src/speed`, `apps/web/src/retime` and `apps/web/src/services/frame-interpolation`.
+
 ## Why?
 
 - **Privacy**: Your videos stay on your device

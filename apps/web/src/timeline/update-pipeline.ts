@@ -47,6 +47,11 @@ const deriveRules: ElementUpdateRule[] = [
 					}
 				: undefined;
 
+			// Whoever trims a clip knows how long it gets.
+			if ("duration" in patch) {
+				return { element: { ...element, retime: nextRetime } };
+			}
+
 			const sourceDuration = getSourceDuration({
 				trimStart: originalElement.trimStart,
 				trimEnd: originalElement.trimEnd,

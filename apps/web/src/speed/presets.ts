@@ -1,0 +1,190 @@
+import type { SpeedPoint } from "@/retime";
+
+export interface SpeedPreset {
+	/** Saved with projects, so never renamed. */
+	key: string;
+	name: string;
+	points: SpeedPoint[];
+}
+
+const preset = (
+	key: string,
+	name: string,
+	...points: [at: number, rate: number][]
+): SpeedPreset => ({
+	key,
+	name,
+	points: points.map(([at, rate]) => ({ at, rate })),
+});
+
+/** The first six are the ones CapCut has, by the same names. */
+export const SPEED_PRESETS: SpeedPreset[] = [
+	preset(
+		"montage",
+		"Montage",
+		[0, 0.9],
+		[0.22, 0.9],
+		[0.38, 6.5],
+		[0.5, 0.5],
+		[0.62, 0.5],
+		[0.78, 5],
+		[1, 1],
+	),
+	preset(
+		"hero",
+		"Hero",
+		[0, 4.5],
+		[0.28, 4.5],
+		[0.4, 0.4],
+		[0.6, 0.4],
+		[0.72, 4.5],
+		[1, 4.5],
+	),
+	preset(
+		"bullet",
+		"Bullet",
+		[0, 5.2],
+		[0.3, 5.2],
+		[0.42, 0.5],
+		[0.58, 0.5],
+		[0.7, 5.2],
+		[1, 5.2],
+	),
+	preset(
+		"jump-cut",
+		"Jump Cut",
+		[0, 0.7],
+		[0.4, 0.7],
+		[0.5, 7],
+		[0.6, 0.7],
+		[1, 0.7],
+	),
+	preset(
+		"flash-in",
+		"Flash In",
+		[0, 5.2],
+		[0.3, 5.2],
+		[0.55, 1],
+		[0.75, 0.6],
+		[1, 0.6],
+	),
+	preset(
+		"flash-out",
+		"Flash Out",
+		[0, 0.6],
+		[0.25, 0.6],
+		[0.45, 1],
+		[0.7, 5.2],
+		[1, 5.2],
+	),
+	preset("ramp-up", "Ramp Up", [0, 0.5], [1, 4]),
+	preset("ramp-down", "Ramp Down", [0, 4], [1, 0.5]),
+	preset(
+		"slow-middle",
+		"Slow Middle",
+		[0, 1],
+		[0.3, 1],
+		[0.45, 0.3],
+		[0.55, 0.3],
+		[0.7, 1],
+		[1, 1],
+	),
+	preset(
+		"fast-middle",
+		"Fast Middle",
+		[0, 1],
+		[0.2, 1],
+		[0.4, 6],
+		[0.6, 6],
+		[0.8, 1],
+		[1, 1],
+	),
+	preset(
+		"slow-ending",
+		"Slow Ending",
+		[0, 1],
+		[0.6, 1],
+		[0.8, 0.25],
+		[1, 0.25],
+	),
+	preset(
+		"slow-opening",
+		"Slow Opening",
+		[0, 0.25],
+		[0.2, 0.25],
+		[0.4, 1],
+		[1, 1],
+	),
+	preset(
+		"pulse",
+		"Pulse",
+		[0, 0.6],
+		[0.125, 3],
+		[0.25, 0.6],
+		[0.375, 3],
+		[0.5, 0.6],
+		[0.625, 3],
+		[0.75, 0.6],
+		[0.875, 3],
+		[1, 0.6],
+	),
+	preset(
+		"heartbeat",
+		"Heartbeat",
+		[0, 1],
+		[0.3, 1],
+		[0.38, 4],
+		[0.46, 0.4],
+		[0.54, 4],
+		[0.62, 1],
+		[1, 1],
+	),
+	preset(
+		"whip",
+		"Whip",
+		[0, 0.8],
+		[0.62, 0.8],
+		[0.74, 10],
+		[0.84, 10],
+		[0.94, 0.4],
+		[1, 0.4],
+	),
+	preset(
+		"stairs",
+		"Stairs",
+		[0, 0.5],
+		[0.22, 0.5],
+		[0.25, 1],
+		[0.47, 1],
+		[0.5, 2],
+		[0.72, 2],
+		[0.75, 4],
+		[1, 4],
+	),
+	preset(
+		"impact",
+		"Impact",
+		[0, 1],
+		[0.3, 1],
+		[0.46, 8],
+		[0.5, 0.2],
+		[0.62, 0.2],
+		[0.8, 1],
+		[1, 1],
+	),
+	preset(
+		"timelapse",
+		"Timelapse",
+		[0, 1],
+		[0.12, 1],
+		[0.25, 10],
+		[0.75, 10],
+		[0.88, 1],
+		[1, 1],
+	),
+];
+
+/** Where drawing your own starts: normal speed, with points to pull. */
+export const CUSTOM_POINTS: SpeedPoint[] = [0, 0.25, 0.5, 0.75, 1].map(
+	(at) => ({ at, rate: 1 }),
+);

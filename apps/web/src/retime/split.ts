@@ -1,4 +1,5 @@
 import type { RetimeConfig } from "@/timeline";
+import { shiftRetime } from "./curve";
 import { getSourceTimeAtClipTime } from "./resolve";
 
 export function getSourceSpanAtClipTime({
@@ -11,8 +12,10 @@ export function getSourceSpanAtClipTime({
 	return Math.max(0, getSourceTimeAtClipTime({ clipTime, retime }));
 }
 
+/** The right half begins further along the curve. */
 export function splitRetimeAtClipTime({
 	retime,
+	splitClipTime,
 }: {
 	retime?: RetimeConfig;
 	splitClipTime: number;
@@ -20,15 +23,11 @@ export function splitRetimeAtClipTime({
 	left: RetimeConfig | undefined;
 	right: RetimeConfig | undefined;
 } {
-	return { left: retime, right: retime };
-}
-
-export function adjustRetimeForTrimChange({
-	retime,
-}: {
-	retime?: RetimeConfig;
-	clipTrimTime: number;
-	side: "start" | "end";
-}): RetimeConfig | undefined {
-	return retime;
+	return {
+		left: retime,
+		right: shiftRetime({
+			retime,
+			by: getSourceSpanAtClipTime({ clipTime: splitClipTime, retime }),
+		}),
+	};
 }

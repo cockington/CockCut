@@ -6,6 +6,7 @@ import type { TextLook } from "@/text-styles/types";
 import type { Effect } from "@/effects/types";
 import type { Mask } from "@/masks/types";
 import type { ParamValues } from "@/params";
+import type { SpeedCurve } from "@/retime/curve";
 import type { ElementTransition } from "@/transitions/types";
 import type { MediaTime } from "@/wasm";
 
@@ -85,8 +86,23 @@ export interface SceneTracks {
 }
 
 export interface RetimeConfig {
+	/** Not used while there is a curve. */
 	rate: number;
 	maintainPitch?: boolean;
+	curve?: SpeedCurve;
+	/** How slow motion gets the pictures that weren't filmed. Missing: it doesn't. */
+	smoothing?: SlowMotionSmoothing;
+}
+
+/** Fades from picture to picture, or moves what is in them along. */
+export type SlowMotionSmoothing = "blend" | "flow";
+
+/** What a reversed clip was made from, to turn it back. */
+export interface ReversedSource {
+	mediaId: string;
+	trimStart: MediaTime;
+	trimEnd: MediaTime;
+	sourceDuration?: MediaTime;
 }
 
 interface BaseAudioElement extends BaseTimelineElement {
@@ -98,6 +114,7 @@ interface BaseAudioElement extends BaseTimelineElement {
 export interface UploadAudioElement extends BaseAudioElement {
 	sourceType: "upload";
 	mediaId: string;
+	reversedFrom?: ReversedSource;
 }
 
 export interface LibraryAudioElement extends BaseAudioElement {
@@ -125,6 +142,7 @@ export interface VideoElement extends BaseTimelineElement {
 	isSourceAudioEnabled?: boolean;
 	hidden?: boolean;
 	retime?: RetimeConfig;
+	reversedFrom?: ReversedSource;
 	effects?: Effect[];
 	masks?: Mask[];
 	grade?: Grade;

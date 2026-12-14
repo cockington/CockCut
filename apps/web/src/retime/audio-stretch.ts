@@ -1,9 +1,12 @@
 import { PitchShifter } from "soundtouchjs";
 import { clampRetimeRate, shouldMaintainPitch } from "@/retime/rate";
 import type { RetimeConfig } from "@/timeline";
+import { stretchAlong } from "./follow-curve";
 import { getSourceTimeAtClipTime } from "./resolve";
 
 const RATE_EPSILON = 1e-6;
+/** soundtouchjs gets choppy past this. */
+const MAX_SOUNDTOUCH_RATE = 4;
 
 function sampleLinear({
 	channelData,
@@ -157,6 +160,30 @@ export async function renderRetimedBuffer({
 }): Promise<AudioBuffer> {
 	const targetSampleRate = audioContext.sampleRate;
 	const rate = clampRetimeRate({ rate: retime?.rate ?? 1 });
+
+	if (maintainPitch && (retime?.curve || rate > MAX_SOUNDTOUCH_RATE)) {
+		const channelCount = Math.max(1, Math.min(2, sourceBuffer.numberOfChannels));
+		const channels = await stretchAlong({
+			channels: Array.from({ length: channelCount }, (_, channel) =>
+				sourceBuffer.getChannelData(channel),
+			),
+			sampleRate: sourceBuffer.sampleRate,
+			length: Math.max(1, Math.ceil(clipDuration * targetSampleRate)),
+			targetRate: targetSampleRate,
+			getSourceTime: (clipTime) =>
+				trimStart + getSourceTimeAtClipTime({ clipTime, retime }),
+		});
+		const buffer = audioContext.createBuffer(
+			channelCount,
+			channels[0].length,
+			targetSampleRate,
+		);
+		for (const [channel, data] of channels.entries()) {
+			buffer.copyToChannel(data, channel);
+		}
+		return buffer;
+	}
+
 	const usePitchPreservation =
 		shouldMaintainPitch({ rate, maintainPitch }) &&
 		Math.abs(rate - 1) > RATE_EPSILON;

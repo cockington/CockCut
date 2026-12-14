@@ -460,18 +460,13 @@ export class AudioManager {
 		clip: AudioClipSource;
 	}): boolean {
 		return (
-			this.hasCurveRetime({ clip }) ||
+			clip.retime?.curve !== undefined ||
 			hasAnimatedVolume({ element: clip.timelineElement }) ||
 			shouldMaintainPitch({
 				rate: clip.retime?.rate ?? 1,
 				maintainPitch: clip.retime?.maintainPitch,
 			})
 		);
-	}
-
-	private hasCurveRetime({ clip }: { clip: AudioClipSource }): boolean {
-		const mode = (clip.retime as { mode?: unknown } | undefined)?.mode;
-		return mode === "curve";
 	}
 
 	private scheduleClipGainAutomation({

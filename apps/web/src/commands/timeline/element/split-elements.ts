@@ -10,7 +10,7 @@ import { isRetimableElement } from "@/timeline";
 import { splitAnimationsAtTime } from "@/animation";
 import { omitAnimation } from "@/clip-animations";
 import { omitTransition } from "@/transitions";
-import { getSourceSpanAtClipTime } from "@/retime";
+import { getSourceSpanAtClipTime, shiftRetime } from "@/retime";
 import { splitCaptionAtTime } from "@/subtitles/captions";
 import {
 	addMediaTime,
@@ -111,6 +111,10 @@ export class SplitElementsCommand extends Command {
 						retime: retimeRef,
 					}),
 				});
+				const rightRetime = shiftRetime({
+					retime: retimeRef,
+					by: leftSourceSpan,
+				});
 				const rightSourceSpan = subMediaTime({
 					a: totalSourceSpan,
 					b: leftSourceSpan,
@@ -171,7 +175,7 @@ export class SplitElementsCommand extends Command {
 							trimStart: rightTrimStart,
 							name: `${element.name} (right)`,
 							animations: rightAnimations,
-							...(retimeRef !== undefined ? { retime: retimeRef } : {}),
+							...(rightRetime !== undefined ? { retime: rightRetime } : {}),
 						},
 					];
 				} else {
@@ -199,7 +203,7 @@ export class SplitElementsCommand extends Command {
 							trimStart: rightTrimStart,
 							name: `${element.name} (right)`,
 							animations: rightAnimations,
-							...(retimeRef !== undefined ? { retime: retimeRef } : {}),
+							...(rightRetime !== undefined ? { retime: rightRetime } : {}),
 						},
 					];
 				}
