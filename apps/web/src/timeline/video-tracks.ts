@@ -1,4 +1,4 @@
-import type { SceneTracks, VideoTrack } from "@/timeline";
+import type { GraphicTrack, SceneTracks, VideoTrack } from "@/timeline";
 import { mediaTime, type MediaTime } from "@/wasm";
 
 /** Every track that holds video clips and images, main track first. */
@@ -10,6 +10,18 @@ export function getVideoTracks({
 	return [
 		tracks.main,
 		...tracks.overlay.filter((track) => track.type === "video"),
+	];
+}
+
+/** The tracks whose clips can have in and out animations, videos first. */
+export function getAnimatableTracks({
+	tracks,
+}: {
+	tracks: SceneTracks;
+}): (VideoTrack | GraphicTrack)[] {
+	return [
+		...getVideoTracks({ tracks }),
+		...tracks.overlay.filter((track) => track.type === "graphic"),
 	];
 }
 

@@ -1,11 +1,16 @@
 import { stickersRegistry } from "../registry";
 import type { StickerProvider } from "@/stickers/types";
+import { animatedEmojiProvider, emojiProvider } from "./emoji";
 import { flagsProvider } from "./flags";
 import { logosProvider } from "./logos";
+import { motionProvider } from "./motion";
 import { shapesProvider } from "./shapes";
 
 const defaultProviders: StickerProvider[] = [
 	logosProvider,
+	motionProvider,
+	animatedEmojiProvider,
+	emojiProvider,
 	flagsProvider,
 	shapesProvider,
 ];

@@ -73,6 +73,8 @@ interface StickersStore {
 	setSelectedCategory: ({ category }: { category: StickerCategory }) => void;
 	searchStickers: ({ query }: { query: string }) => Promise<void>;
 	browseStickers: () => Promise<void>;
+	/** Shows the same again, after something about the stickers changed. */
+	refresh: () => void;
 	addToRecentStickers: ({ stickerId }: { stickerId: string }) => void;
 	clearRecentStickers: () => void;
 }
@@ -120,24 +122,30 @@ export const useStickersStore = create<StickersStore>()(
 				const selectedCategory =
 					category in STICKER_CATEGORIES ? category : "all";
 
-				set({ isSearching: true, viewMode: "search" });
+				// Only the last search counts, whichever finishes first.
+				const version = ++browseRequestVersion;
+				const isStale = () => version !== browseRequestVersion;
+				set({ isSearching: true, isBrowsing: false, viewMode: "search" });
 				try {
 					if (selectedCategory === "all") {
 						const browseContent = await searchAll({ query: trimmedQuery });
+						if (isStale()) return;
 						set({ browseContent, searchResults: null });
 					} else {
 						const results = await searchStickersFromProviders({
 							query: trimmedQuery,
 							category: selectedCategory,
-							limit: 100,
+							limit: 300,
 						});
+						if (isStale()) return;
 						set({ searchResults: results });
 					}
 				} catch (error) {
+					if (isStale()) return;
 					console.error("Search failed:", error);
 					set({ searchResults: null });
 				} finally {
-					set({ isSearching: false });
+					if (!isStale()) set({ isSearching: false });
 				}
 			},
 
@@ -147,7 +155,7 @@ export const useStickersStore = create<StickersStore>()(
 			const selectedCategory =
 				category in STICKER_CATEGORIES ? category : "all";
 
-			set({ isBrowsing: true, viewMode: "browse" });
+			set({ isBrowsing: true, isSearching: false, viewMode: "browse" });
 			try {
 				const browseContent =
 					selectedCategory === "all"
@@ -169,6 +177,13 @@ export const useStickersStore = create<StickersStore>()(
 					set({ isBrowsing: false });
 				}
 			}
+		},
+
+		refresh: () => {
+			const { searchQuery, searchStickers, browseStickers } = get();
+			void (searchQuery.trim()
+				? searchStickers({ query: searchQuery })
+				: browseStickers());
 		},
 
 		addToRecentStickers: ({ stickerId }: { stickerId: string }) => {

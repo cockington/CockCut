@@ -25,6 +25,9 @@ import type {
 	StickerItem as StickerData,
 } from "@/stickers";
 import { useStickersStore } from "@/stickers/stickers-store";
+import { isAnimatedSticker } from "@/stickers/animated";
+import { SkinTonePicker } from "@/stickers/components/skin-tone-picker";
+import { StickerMotion } from "@/stickers/components/sticker-motion";
 import { cn } from "@/utils/ui";
 import {
 	HappyIcon,
@@ -51,7 +54,7 @@ export function StickersView() {
 
 	return (
 		<div className="flex h-full flex-col py-2">
-			<div className="px-2">
+			<div className="flex items-center gap-1 px-2">
 				<Input
 					size="sm"
 					variant="default"
@@ -69,6 +72,9 @@ export function StickersView() {
 					className="w-full"
 					containerClassName="w-full"
 				/>
+				{selectedCategory !== "flags" &&
+					selectedCategory !== "shapes" &&
+					selectedCategory !== "motion" && <SkinTonePicker />}
 			</div>
 
 			<Tabs
@@ -79,10 +85,14 @@ export function StickersView() {
 				variant="underline"
 				className="mt-2 flex min-h-0 flex-1 flex-col"
 			>
-				<TabsList aria-label="Sticker categories">
+				<TabsList
+					aria-label="Sticker categories"
+					className="scrollbar-hidden shrink-0 gap-2 overflow-x-auto overflow-y-hidden px-3"
+				>
 					{Object.entries(STICKER_CATEGORIES).map(([key, label]) => (
-						<TabsTrigger key={key} value={key}>
-							{label}
+						<TabsTrigger key={key} value={key} className="shrink-0 px-0">
+							{/* The whole name of this one leaves no room for the rest. */}
+							{key === "animated-emoji" ? "Animated" : label}
 						</TabsTrigger>
 					))}
 				</TabsList>
@@ -242,6 +252,15 @@ function StickersContentView() {
 		);
 	}
 
+	if (selectedCategory !== "all" && browseContent.sections.length > 1) {
+		return (
+			<GroupedStickers
+				key={selectedCategory}
+				sections={browseContent.sections}
+			/>
+		);
+	}
+
 	return (
 		<div className="flex flex-col gap-4 pb-4">
 			{browseContent.sections.map((section) => (
@@ -254,6 +273,32 @@ function StickersContentView() {
 					}}
 				/>
 			))}
+		</div>
+	);
+}
+
+/** One kind at a time: some categories have far too many to show at once. */
+function GroupedStickers({ sections }: { sections: StickerBrowseSection[] }) {
+	const [openId, setOpenId] = useState(sections[0].id);
+	const open = sections.find(({ id }) => id === openId) ?? sections[0];
+
+	return (
+		<div className="flex flex-col gap-3 pb-4">
+			<div className="flex flex-wrap gap-1.5">
+				{sections.map(({ id, title }) => (
+					<Button
+						key={id}
+						variant={id === open.id ? "default" : "secondary"}
+						size="sm"
+						className="h-6 rounded-full px-2.5 text-xs"
+						aria-pressed={id === open.id}
+						onClick={() => setOpenId(id)}
+					>
+						{title}
+					</Button>
+				))}
+			</div>
+			<StickerGrid key={open.id} items={open.items} />
 		</div>
 	);
 }
@@ -332,6 +377,11 @@ function StickerItem({
 	const { addToRecentStickers } = useStickersStore();
 	const [isAdding, setIsAdding] = useState(false);
 	const [hasImageError, setHasImageError] = useState(false);
+	const [isHovered, setIsHovered] = useState(false);
+	const [isPlaying, setIsPlaying] = useState(false);
+	const isAnimated = isAnimatedSticker(item.id);
+	// Many of these are wide, and would get too small to read.
+	const padding = item.provider === "motion" ? "p-1.5" : "p-3";
 
 	useEffect(() => {
 		if (!item.id) {
@@ -387,7 +437,20 @@ function StickerItem({
 	};
 
 	const preview = (
-		<div className="flex size-full items-center justify-center p-3">
+		<div
+			className={cn(
+				"relative flex size-full items-center justify-center",
+				padding,
+			)}
+		>
+			{isAnimated && isHovered && (
+				<div className={cn("absolute inset-0", padding)}>
+					<StickerMotion
+						stickerId={item.id}
+						onStart={() => setIsPlaying(true)}
+					/>
+				</div>
+			)}
 			{hasImageError ? (
 				<span className="text-muted-foreground text-center text-xs break-all">
 					{displayName}
@@ -398,7 +461,10 @@ function StickerItem({
 					alt={displayName}
 					width={64}
 					height={64}
-					className="size-full object-contain"
+					className={cn(
+						"size-full object-contain",
+						isPlaying && isHovered && "invisible",
+					)}
 					style={
 						shouldCapSize
 							? {
@@ -433,6 +499,12 @@ function StickerItem({
 	return (
 		<div
 			className={cn("relative", isAdding && "pointer-events-none opacity-50")}
+			title={displayName}
+			onPointerEnter={() => setIsHovered(true)}
+			onPointerLeave={() => {
+				setIsHovered(false);
+				setIsPlaying(false);
+			}}
 		>
 			<DraggableItem
 				name={displayName}
@@ -442,6 +514,10 @@ function StickerItem({
 				aspectRatio={1}
 				shouldShowLabel={false}
 				isRounded
+				// Many of these are white, as they go on top of videos.
+				className={
+					item.provider === "motion" ? "[&_.bg-accent]:bg-neutral-600" : ""
+				}
 				variant="card"
 				containerClassName={containerClassName ?? "w-full"}
 			/>

@@ -15,7 +15,7 @@ import type {
 } from "./types";
 
 const DEFAULT_BROWSE_LIMIT = 12;
-const DEFAULT_SEARCH_LIMIT = 100;
+const DEFAULT_SEARCH_LIMIT = 200;
 
 function mergeSearchResults({
 	results,

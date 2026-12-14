@@ -481,24 +481,40 @@ async function resolveStickerNode({
 	node: StickerNode;
 	context: ResolveContext;
 }): Promise<ResolvedVisualSourceNodeState | null> {
-	const source = await loadStickerSource({ stickerId: node.params.stickerId });
-	const sourceWidth = node.params.intrinsicWidth ?? source.width;
-	const sourceHeight = node.params.intrinsicHeight ?? source.height;
+	const { stickerId, intrinsicWidth, intrinsicHeight, timeOffset, trimStart } =
+		node.params;
+	const clipTime = context.time - timeOffset;
+	if (!isClipVisible({ clipTime, duration: node.params.duration })) return null;
+	const { outputWidth, outputHeight } = context.renderer;
+	const shownHeight =
+		Math.min(
+			outputHeight,
+			(outputWidth * (intrinsicHeight ?? 1)) / (intrinsicWidth ?? 1),
+		) * Math.abs(node.params.transform.scaleY);
+	const source = await loadStickerSource({
+		stickerId,
+		seconds: (clipTime + trimStart) / TICKS_PER_SECOND,
+		height: shownHeight,
+	});
 	const visualState = resolveVisualState({
 		params: node.params,
 		context,
-		sourceWidth,
-		sourceHeight,
+		sourceWidth: intrinsicWidth ?? source.width,
+		sourceHeight: intrinsicHeight ?? source.height,
 	});
 	if (!visualState) {
 		return null;
 	}
 
+	const isAnimated = source.source instanceof OffscreenCanvas;
 	return {
 		...visualState,
 		source: source.source,
-		sourceWidth,
-		sourceHeight,
+		// A moving sticker is already drawn as large as it's needed.
+		sourceWidth: isAnimated ? source.width : (intrinsicWidth ?? source.width),
+		sourceHeight: isAnimated
+			? source.height
+			: (intrinsicHeight ?? source.height),
 	};
 }
 

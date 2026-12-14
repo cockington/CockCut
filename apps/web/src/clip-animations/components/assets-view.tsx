@@ -16,7 +16,7 @@ import { DraggableItem } from "@/components/editor/panels/assets/draggable-item"
 import type { EditorCore } from "@/core";
 import { useEditor } from "@/editor/use-editor";
 import type { ElementRef } from "@/timeline";
-import { getVideoTracks } from "@/timeline/video-tracks";
+import { getAnimatableTracks } from "@/timeline/video-tracks";
 import { TRANSITION_CATEGORIES } from "@/transitions";
 import {
 	LookGallery,
@@ -71,7 +71,7 @@ export function AnimationsView() {
 
 /** The selected clips, or else the one at the playhead. */
 function getTargetClips({ editor }: { editor: EditorCore }): ElementRef[] {
-	const tracks = getVideoTracks({
+	const tracks = getAnimatableTracks({
 		tracks: editor.scenes.getActiveScene().tracks,
 	});
 	const selected = editor.selection
@@ -84,7 +84,7 @@ function getTargetClips({ editor }: { editor: EditorCore }): ElementRef[] {
 			),
 		);
 	if (selected.length > 0) return selected;
-	const nearest = findNearestClip({
+	const nearest = findNearestClip<(typeof tracks)[number]["elements"][number]>({
 		tracks,
 		time: editor.playback.getCurrentTime(),
 	});

@@ -36,7 +36,7 @@ const VISUALS: ElementType[] = [...PICTURES, "text", "sticker", "graphic"];
 const ATTRIBUTES = {
 	adjust: { label: "Adjustments and filter", types: [...PICTURES, "effect"] },
 	effects: { label: "Effects", types: VISUALS },
-	animations: { label: "In and out animations", types: [...PICTURES, "text"] },
+	animations: { label: "In and out animations", types: VISUALS },
 	textStyle: { label: "Text style", types: ["text"] },
 	blending: { label: "Opacity and blending", types: VISUALS },
 	masks: { label: "Masks", types: [...PICTURES, "graphic"] },

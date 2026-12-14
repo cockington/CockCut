@@ -24,6 +24,7 @@ import {
 	type VisualElement,
 	type UploadAudioElement,
 } from "@/timeline";
+import { getStickerLayout } from "@/stickers/animated";
 import { DEFAULTS } from "@/timeline/defaults";
 import type { MediaType } from "@/media/types";
 import { buildDefaultEffectInstance, effectsRegistry } from "@/effects";
@@ -187,17 +188,25 @@ export function buildStickerElement({
 }): CreateStickerElement {
 	const stickerNameFromId =
 		stickerId.split(":").slice(1).pop()?.replaceAll("-", " ") ?? stickerId;
+	const params = buildDefaultElementParams({ type: "sticker" });
+	const layout = getStickerLayout(stickerId);
 	return {
 		type: "sticker",
 		name: name ?? stickerNameFromId,
 		stickerId,
-		intrinsicWidth,
-		intrinsicHeight,
+		intrinsicWidth: layout?.width ?? intrinsicWidth,
+		intrinsicHeight: layout?.height ?? intrinsicHeight,
 		duration: DEFAULT_NEW_ELEMENT_DURATION,
 		startTime,
 		trimStart: ZERO_MEDIA_TIME,
 		trimEnd: ZERO_MEDIA_TIME,
-		params: buildDefaultElementParams({ type: "sticker" }),
+		params: layout
+			? {
+					...params,
+					"transform.scaleX": layout.scale,
+					"transform.scaleY": layout.scale,
+				}
+			: params,
 	};
 }
 

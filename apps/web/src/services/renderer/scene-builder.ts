@@ -229,6 +229,8 @@ function buildTrackNodes({
 						opacity: readOpacityFromParams({ params: element.params }),
 						blendMode: readBlendModeFromParams({ params: element.params }),
 						effects: element.effects ?? [],
+						animationIn: element.animationIn,
+						animationOut: element.animationOut,
 					}),
 				);
 			}
@@ -248,6 +250,8 @@ function buildTrackNodes({
 						blendMode: readBlendModeFromParams({ params: element.params }),
 						effects: element.effects ?? [],
 						masks: element.masks ?? [],
+						animationIn: element.animationIn,
+						animationOut: element.animationOut,
 					}),
 				);
 			}

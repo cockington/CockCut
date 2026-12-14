@@ -21,12 +21,15 @@ import {
 	type TimelineTrack,
 	timelineTimeToPixels,
 } from "@/timeline";
-import { getVideoTracks } from "@/timeline/video-tracks";
+import { getAnimatableTracks } from "@/timeline/video-tracks";
 import { LookEditor } from "@/transitions/components/look-editor";
 import { cn } from "@/utils/ui";
 import { mediaTimeFromSeconds, mediaTimeToSeconds } from "@/wasm";
 
-type AnimatedTrack = Extract<TimelineTrack, { type: "video" | "text" }>;
+type AnimatedTrack = Extract<
+	TimelineTrack,
+	{ type: "video" | "text" | "graphic" }
+>;
 type AnimatedElement = AnimatedTrack["elements"][number];
 
 const MIN_MARKER_WIDTH_PX = 16;
@@ -41,7 +44,13 @@ export function AnimationMarkers({
 }) {
 	// Follow live edits (trimming, the duration slider), not just saved state.
 	const previewTracks = useEditor((e) => e.timeline.getPreviewTracks());
-	if (track.type !== "video" && track.type !== "text") return null;
+	if (
+		track.type !== "video" &&
+		track.type !== "text" &&
+		track.type !== "graphic"
+	) {
+		return null;
+	}
 	const previewTrack =
 		previewTracks &&
 		findAnimatedTrack({ tracks: previewTracks, trackId: track.id });
@@ -73,9 +82,10 @@ function findAnimatedTrack({
 	tracks: SceneTracks;
 	trackId: string;
 }): AnimatedTrack | undefined {
-	return [...getVideoTracks({ tracks }), ...getTextTracks({ tracks })].find(
-		({ id }) => id === trackId,
-	);
+	return [
+		...getAnimatableTracks({ tracks }),
+		...getTextTracks({ tracks }),
+	].find(({ id }) => id === trackId);
 }
 
 function AnimationMarker({
@@ -98,6 +108,7 @@ function AnimationMarker({
 
 	const duration = getAnimationDurations(clip)[side];
 	const isText = clip.type === "text";
+	const isLow = isText || clip.type === "sticker" || clip.type === "graphic";
 	const definition = isText
 		? getTextAnimationDefinition({ side, type: animation.type })
 		: getClipAnimationDefinition({ side, type: animation.type });
@@ -165,8 +176,8 @@ function AnimationMarker({
 					title={name}
 					className={cn(
 						"absolute bottom-0 flex items-center bg-black/55 text-white hover:bg-black/75",
-						// Text tracks are low, and the text itself has to stay readable.
-						isText ? "h-2" : "h-3.5",
+						// These tracks are low, and what's written has to stay readable.
+						isLow ? "h-2" : "h-3.5",
 						side === "in"
 							? "justify-start rounded-tr-sm"
 							: "justify-end rounded-tl-sm",
@@ -179,7 +190,7 @@ function AnimationMarker({
 				>
 					<HugeiconsIcon
 						icon={side === "in" ? ArrowRight01Icon : ArrowLeft01Icon}
-						className={cn("shrink-0", isText ? "size-2" : "size-3")}
+						className={cn("shrink-0", isLow ? "size-2" : "size-3")}
 					/>
 				</button>
 			</PopoverTrigger>

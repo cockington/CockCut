@@ -198,6 +198,8 @@ export interface StickerElement extends BaseTimelineElement {
 	intrinsicHeight?: number;
 	hidden?: boolean;
 	effects?: Effect[];
+	animationIn?: ClipAnimation;
+	animationOut?: ClipAnimation;
 }
 
 export interface GraphicElement extends BaseTimelineElement {
@@ -206,6 +208,8 @@ export interface GraphicElement extends BaseTimelineElement {
 	hidden?: boolean;
 	effects?: Effect[];
 	masks?: Mask[];
+	animationIn?: ClipAnimation;
+	animationOut?: ClipAnimation;
 }
 
 export interface EffectElement extends BaseTimelineElement {

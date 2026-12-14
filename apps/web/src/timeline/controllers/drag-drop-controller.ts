@@ -19,7 +19,11 @@ import { AddTrackCommand, InsertElementCommand } from "@/commands/timeline";
 import { BatchCommand } from "@/commands";
 import type { Command } from "@/commands/base-command";
 import { computeDropTarget, getTrackAtY } from "@/timeline/components/drop-target";
-import { findSlotAfterClip, getVideoTracks } from "@/timeline/video-tracks";
+import {
+	findSlotAfterClip,
+	getAnimatableTracks,
+	getVideoTracks,
+} from "@/timeline/video-tracks";
 import { getElementEdgeSnapPoints } from "@/timeline/element-snap-source";
 import {
 	getTimelineSnapThresholdInTicks,
@@ -31,6 +35,7 @@ import type {
 	DropTarget,
 	ElementRef,
 	ElementType,
+	GraphicTrack,
 	TextTrack,
 	VideoTrack,
 	SceneTracks,
@@ -131,7 +136,8 @@ interface TimelineCoords {
 
 // --- Pure helpers ---
 
-type AnimatedElement = (VideoTrack | TextTrack)["elements"][number];
+type AnimatedTrack = VideoTrack | TextTrack | GraphicTrack;
+type AnimatedElement = AnimatedTrack["elements"][number];
 
 /** These attach to clips; everything else becomes a timeline element. */
 type AttachedDragData = Extract<
@@ -535,7 +541,7 @@ export class DragDropController {
 			coords,
 			tracks:
 				dragData.type === "animation"
-					? getVideoTracks({ tracks: sceneTracks })
+					? getAnimatableTracks({ tracks: sceneTracks })
 					: getTextTracks({ tracks: sceneTracks }),
 			isAtEnd: "side" in dragData && dragData.side === "out",
 		});
@@ -548,7 +554,7 @@ export class DragDropController {
 		isAtEnd,
 	}: {
 		coords: TimelineCoords;
-		tracks: (VideoTrack | TextTrack)[];
+		tracks: AnimatedTrack[];
 		isAtEnd: boolean;
 	}): DropTarget | null {
 		const sceneTracks = this.config.getSceneTracks();

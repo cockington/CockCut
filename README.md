@@ -103,6 +103,18 @@ In the bar above the timeline, or with a right click on a clip:
 
 It is in `apps/web/src/crop`, `apps/web/src/clipboard` and `apps/web/src/timeline`.
 
+## Stickers
+
+The Stickers tab has four kinds, besides flags and shapes, and finds them in English and Portuguese. Point at a moving one to see it play.
+
+- **Stickers**: 88 that the app draws itself, such as subscribe buttons, labels, arrows, comic words, hearts, confetti and bananas. Several come in English and Portuguese.
+- **Animated**: 609 moving emojis by Google.
+- **Emojis**: more than 1,600 in 3D by Microsoft.
+
+People and hands come in five skin tones. In and out animations, effects and blending work on stickers as they do on clips, and the moving ones repeat for as long as they are on screen.
+
+The drawn ones are in `apps/web/src/stickers/motion`: add one to its `catalog`. The emojis are in `apps/web/public/stickers`, with their [licences](apps/web/public/stickers/LICENSES.txt): [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (MIT), [Animated Noto Emoji](https://googlefonts.github.io/noto-emoji-animation/) (CC BY 4.0) and names from [emojibase](https://emojibase.dev) (MIT). [lottie-web](https://github.com/airbnb/lottie-web) (MIT) plays the animated ones.
+
 ## Cutout
 
 Select a video or photo and open the Cutout tab on the right.

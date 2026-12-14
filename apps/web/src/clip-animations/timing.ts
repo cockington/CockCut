@@ -3,7 +3,7 @@ import type { AnimationSide, ClipAnimation } from "./types";
 
 /** Shown when an animation has no clip to go on. */
 export const NO_CLIP_MESSAGE =
-	"Animations go on a video or photo. Add one to the timeline first.";
+	"Animations go on a video, photo or sticker. Add one to the timeline first.";
 
 export const MIN_ANIMATION_SECONDS = 0.1;
 
