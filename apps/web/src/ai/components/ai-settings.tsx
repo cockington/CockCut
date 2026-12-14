@@ -40,6 +40,11 @@ const TASK_INFO: Record<AiTask, { name: string; text: string; off: string }> = {
 		text: "Turns what people say into captions.",
 		off: "On this device (free)",
 	},
+	voice: {
+		name: "Narration",
+		text: "Reads your text out loud.",
+		off: "On this device (free)",
+	},
 	text: { name: "Text", text: "Translates captions.", off: "Off" },
 	image: {
 		name: "Pictures",

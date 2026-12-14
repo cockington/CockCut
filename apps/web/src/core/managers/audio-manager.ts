@@ -1,17 +1,19 @@
 import type { EditorCore } from "@/core";
 import { TICKS_PER_SECOND } from "@/wasm";
+import { useSoundRenderStore } from "@/audio/render-store";
+import { renderClipSound } from "@/audio/render";
+import { getRenderKey, needsRendering } from "@/audio/settings";
 import { clampRetimeRate, shouldMaintainPitch } from "@/retime/rate";
 import type { AudioClipSource } from "@/media/audio";
 import { createAudioContext, collectAudioClips } from "@/media/audio";
 import {
 	buildAudioGainAutomation,
-	hasAnimatedVolume,
+	hasMovingVolume,
 } from "@/timeline/audio-state";
 import { createAudioMasteringChain } from "@/media/audio-mastering";
 import {
 	getClipTimeAtSourceTime,
 	getSourceTimeAtClipTime,
-	renderRetimedBuffer,
 } from "@/retime";
 import {
 	ALL_FORMATS,
@@ -20,6 +22,8 @@ import {
 	Input,
 	type WrappedAudioBuffer,
 } from "mediabunny";
+
+const WARM_UP_DELAY_MS = 250;
 
 export class AudioManager {
 	private audioContext: AudioContext | null = null;
@@ -38,7 +42,11 @@ export class AudioManager {
 		AsyncGenerator<WrappedAudioBuffer, void, unknown>
 	>();
 	private queuedSources = new Set<AudioBufferSourceNode>();
-	private preparedClipBuffers = new Map<string, Promise<AudioBuffer | null>>();
+	private preparedClipBuffers = new Map<
+		string,
+		{ controller: AbortController; buffer: Promise<AudioBuffer | null> }
+	>();
+	private warmUpTimer: number | null = null;
 	private decodedBuffers = new Map<string, Promise<AudioBuffer | null>>();
 	private playbackSessionId = 0;
 	private lastIsPlaying = false;
@@ -64,6 +72,10 @@ export class AudioManager {
 		}
 		this.unsubscribers = [];
 		this.disposeSinks();
+		if (this.warmUpTimer) window.clearTimeout(this.warmUpTimer);
+		for (const { controller } of this.preparedClipBuffers.values()) {
+			controller.abort();
+		}
 		this.preparedClipBuffers.clear();
 		this.decodedBuffers.clear();
 		if (this.audioContext) {
@@ -110,8 +122,7 @@ export class AudioManager {
 
 	private handleTimelineChange = (): void => {
 		this.disposeSinks();
-		this.preparedClipBuffers.clear();
-		this.decodedBuffers.clear();
+		this.planWarmUp();
 
 		if (!this.editor.playback.getIsPlaying()) return;
 
@@ -119,6 +130,50 @@ export class AudioManager {
 			time: this.editor.playback.getCurrentTime() / TICKS_PER_SECOND,
 		});
 	};
+
+	/** Makes the sound of changed clips before someone presses play. */
+	private planWarmUp(): void {
+		if (typeof window === "undefined") return;
+		if (this.warmUpTimer) window.clearTimeout(this.warmUpTimer);
+		this.warmUpTimer = window.setTimeout(() => {
+			this.warmUpTimer = null;
+			void this.warmUp();
+		}, WARM_UP_DELAY_MS);
+	}
+
+	private async warmUp(): Promise<void> {
+		const scene = this.editor.scenes.getActiveSceneOrNull();
+		const clips = scene
+			? await collectAudioClips({
+					tracks: scene.tracks,
+					mediaAssets: this.editor.media.getAssets(),
+				})
+			: [];
+		this.forgetUnusedBuffers({ clips });
+		for (const clip of clips) {
+			if (clip.muted || !needsRendering(clip.timelineElement.sound)) continue;
+			void this.getPreparedClipBuffer({ clip });
+		}
+	}
+
+	/** Keeps what the timeline still uses: making it again takes time. */
+	private forgetUnusedBuffers({ clips }: { clips: AudioClipSource[] }): void {
+		const used = clips.filter((clip) =>
+			this.shouldUsePreparedClipBuffer({ clip }),
+		);
+		const keys = new Set(
+			used.map((clip) => this.buildPreparedClipCacheKey({ clip })),
+		);
+		for (const [key, { controller }] of this.preparedClipBuffers) {
+			if (keys.has(key)) continue;
+			controller.abort();
+			this.preparedClipBuffers.delete(key);
+		}
+		const sources = new Set(used.map(({ sourceKey }) => sourceKey));
+		for (const sourceKey of this.decodedBuffers.keys()) {
+			if (!sources.has(sourceKey)) this.decodedBuffers.delete(sourceKey);
+		}
+	}
 
 	private ensureAudioContext(): AudioContext | null {
 		if (this.audioContext) return this.audioContext;
@@ -165,6 +220,8 @@ export class AudioManager {
 		}
 
 		this.clips = await collectAudioClips({ tracks, mediaAssets });
+		// The one it would have made later may be needed right now.
+		this.forgetUnusedBuffers({ clips: this.clips });
 		if (!this.editor.playback.getIsPlaying()) return;
 
 		this.playbackStartTime = time;
@@ -460,8 +517,9 @@ export class AudioManager {
 		clip: AudioClipSource;
 	}): boolean {
 		return (
+			needsRendering(clip.timelineElement.sound) ||
 			clip.retime?.curve !== undefined ||
-			hasAnimatedVolume({ element: clip.timelineElement }) ||
+			hasMovingVolume({ element: clip.timelineElement }) ||
 			shouldMaintainPitch({
 				rate: clip.retime?.rate ?? 1,
 				maintainPitch: clip.retime?.maintainPitch,
@@ -485,7 +543,7 @@ export class AudioManager {
 		clipGain.gain.cancelScheduledValues(startTimestamp);
 		clipGain.gain.setValueAtTime(clip.volume, startTimestamp);
 
-		if (!hasAnimatedVolume({ element: clip.timelineElement })) {
+		if (!hasMovingVolume({ element: clip.timelineElement })) {
 			return;
 		}
 
@@ -518,13 +576,11 @@ export class AudioManager {
 		clip: AudioClipSource;
 	}): string {
 		return JSON.stringify({
-			id: clip.id,
 			sourceKey: clip.sourceKey,
-			startTime: clip.startTime,
 			duration: clip.duration,
 			trimStart: clip.trimStart,
-			trimEnd: clip.trimEnd,
 			retime: clip.retime ?? null,
+			sound: getRenderKey(clip.timelineElement.sound),
 		});
 	}
 
@@ -536,10 +592,15 @@ export class AudioManager {
 		const cacheKey = this.buildPreparedClipCacheKey({ clip });
 		const existing = this.preparedClipBuffers.get(cacheKey);
 		if (existing) {
-			return existing;
+			return existing.buffer;
 		}
 
-		const promise = (async () => {
+		const controller = new AbortController();
+		const { signal } = controller;
+		const isSlow = needsRendering(clip.timelineElement.sound);
+		const { start, finish } = useSoundRenderStore.getState();
+		if (isSlow) start();
+		const buffer = (async () => {
 			const audioContext = this.ensureAudioContext();
 			if (!audioContext) {
 				return null;
@@ -550,18 +611,32 @@ export class AudioManager {
 				return null;
 			}
 
-			return await renderRetimedBuffer({
+			return await renderClipSound({
 				audioContext,
 				sourceBuffer: decodedBuffer,
 				trimStart: clip.trimStart,
 				clipDuration: clip.duration,
 				retime: clip.retime,
-				maintainPitch: clip.retime?.maintainPitch === true,
+				sound: clip.timelineElement.sound,
+				signal,
 			});
-		})();
+		})()
+			.catch((error) => {
+				if (!signal.aborted) {
+					console.error("Making the sound of a clip failed:", error);
+					this.preparedClipBuffers.delete(cacheKey);
+				}
+				return null;
+			})
+			.finally(() => {
+				if (isSlow) finish();
+			});
 
-		this.preparedClipBuffers.set(cacheKey, promise);
-		return promise;
+		this.preparedClipBuffers.set(cacheKey, {
+			controller,
+			buffer,
+		});
+		return buffer;
 	}
 
 	private async getDecodedBuffer({

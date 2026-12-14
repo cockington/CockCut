@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { AiError, type AiConnection, requestAi } from "../client";
 import { getRequestSize } from "../images";
+import { narrateWithAi } from "../narrate";
 import { normalizeBaseUrl } from "../providers";
 import { splitIntoPhrases, splitLongAudio } from "@/transcription/audio-pieces";
 import { encodeWav, readSegments, transcribeWithAi } from "../speech";
@@ -72,6 +73,7 @@ describe("setup", () => {
 		const settings = {
 			tasks: {
 				speech: { provider: "groq" as const, model: "w" },
+				voice: { provider: null, model: "" },
 				text: { provider: "custom" as const, model: "m" },
 				image: off,
 			},
@@ -253,6 +255,43 @@ describe("speech", () => {
 			}),
 		).toHaveLength(2);
 		expect(fallback).toHaveLength(3);
+	});
+});
+
+describe("narration", () => {
+	test("gets a file for every piece, in order", async () => {
+		const calls = mockFetch(
+			() =>
+				new Response(new Uint8Array([1, 2, 3]), {
+					headers: { "content-type": "audio/wav" },
+				}),
+		);
+		const files = await narrateWithAi({
+			connection: CONNECTION,
+			pieces: ["One.", "Two."],
+			voice: "troy",
+		});
+		expect(files.map(({ size }) => size)).toEqual([3, 3]);
+		const bodies = calls.map(({ init }) => JSON.parse(String(init.body)));
+		expect(bodies.map(({ input }) => input)).toEqual(["One.", "Two."]);
+		expect(calls[0].url).toBe("https://ai.test/v1/audio/speech");
+		expect(bodies[0]).toMatchObject({
+			voice: "troy",
+			response_format: "wav",
+		});
+	});
+
+	test("doesn't take a web page for sound", async () => {
+		mockFetch(
+			() =>
+				new Response("<html>", { headers: { "content-type": "text/html" } }),
+		);
+		const error = await narrateWithAi({
+			connection: CONNECTION,
+			pieces: ["One."],
+			voice: "troy",
+		}).catch((error: unknown) => error);
+		expect(error).toBeInstanceOf(AiError);
 	});
 });
 

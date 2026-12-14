@@ -11,6 +11,7 @@ import { splitAnimationsAtTime } from "@/animation";
 import { omitAnimation } from "@/clip-animations";
 import { omitTransition } from "@/transitions";
 import { getSourceSpanAtClipTime, shiftRetime } from "@/retime";
+import { omitFade } from "@/audio/settings";
 import { splitCaptionAtTime } from "@/subtitles/captions";
 import {
 	addMediaTime,
@@ -126,9 +127,16 @@ export class SplitElementsCommand extends Command {
 				});
 				// Each half keeps what sits on the edge it got: the transition and the
 				// in animation stay on the left, the out animation goes right.
-				const left = omitAnimation({ element, side: "out" });
-				const right = omitAnimation({
-					element: omitTransition(element),
+				// So do the fades of the sound.
+				const left = omitFade({
+					element: omitAnimation({ element, side: "out" }),
+					side: "out",
+				});
+				const right = omitFade({
+					element: omitAnimation({
+						element: omitTransition(element),
+						side: "in",
+					}),
 					side: "in",
 				});
 				// A caption is cut between its words; other texts are just repeated.

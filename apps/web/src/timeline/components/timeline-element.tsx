@@ -42,6 +42,8 @@ import type {
 } from "@/timeline";
 import type { MediaAsset } from "@/media/types";
 import { mediaSupportsAudio } from "@/media/media-utils";
+import { BeatMarks, FadeHandles } from "@/audio/components/clip-marks";
+import { getVoiceEffect } from "@/audio/voices";
 import { scaleRetime } from "@/retime";
 import { getSpeedLabel } from "@/speed/label";
 import {
@@ -980,6 +982,16 @@ function GraphicElementContent({
 	);
 }
 
+/** The speed and the voice of a clip, if they aren't the usual ones. */
+function getClipLabel(element: VideoElement | AudioElement): string | null {
+	const voice = element.sound?.voice;
+	return (
+		[getSpeedLabel({ element }), voice && getVoiceEffect(voice.key)?.name]
+			.filter(Boolean)
+			.join(" · ") || null
+	);
+}
+
 function AudioElementContent({
 	element,
 	trackId,
@@ -1027,7 +1039,7 @@ function AudioElementContent({
 			<div className="group/audio relative size-full">
 				<MediaElementHeader
 					name={mediaLabel}
-					speed={getSpeedLabel({ element })}
+					speed={getClipLabel(element)}
 					hasFade={false}
 				/>
 				<div className="absolute inset-x-0 top-5 bottom-0 overflow-hidden">
@@ -1044,6 +1056,12 @@ function AudioElementContent({
 						color={TIMELINE_TRACK_THEME.audio.waveformColor}
 					/>
 					<AudioVolumeLine element={element} trackId={trackId} />
+					<FadeHandles
+						element={element}
+						trackId={trackId}
+						pixelsPerSecond={pixelsPerSecond}
+					/>
+					<BeatMarks element={element} pixelsPerSecond={pixelsPerSecond} />
 				</div>
 			</div>
 		);
@@ -1099,6 +1117,7 @@ function TiledMediaContent({
 	track: TimelineTrack;
 }) {
 	const mediaAssets = useEditor((e) => e.media.getAssets());
+	const pixelsPerSecond = useContext(PixelsPerSecondContext);
 
 	const mediaAsset = mediaAssets.find((asset) => asset.id === element.mediaId);
 	const imageUrl =
@@ -1137,9 +1156,12 @@ function TiledMediaContent({
 						<EffectsButton element={element} track={track} />
 					) : null
 				}
-				speed={element.type === "video" ? getSpeedLabel({ element }) : null}
+				speed={element.type === "video" ? getClipLabel(element) : null}
 				hasFade={true}
 			/>
+			{element.type === "video" && pixelsPerSecond !== null && (
+				<BeatMarks element={element} pixelsPerSecond={pixelsPerSecond} />
+			)}
 		</>
 	);
 }

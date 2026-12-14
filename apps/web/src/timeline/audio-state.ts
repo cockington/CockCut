@@ -1,3 +1,4 @@
+import { getFadeGain } from "@/audio/settings";
 import { hasKeyframesForPath } from "@/animation/keyframe-query";
 import { resolveNumberAtTime } from "@/animation/values";
 import { VOLUME_DB_MAX, VOLUME_DB_MIN } from "./audio-constants";
@@ -49,6 +50,18 @@ export function hasAnimatedVolume({
 	});
 }
 
+/** Whether the volume is something else at different moments of the clip. */
+export function hasMovingVolume({
+	element,
+}: {
+	element: AudioCapableElement;
+}): boolean {
+	return (
+		hasAnimatedVolume({ element }) ||
+		Boolean(element.sound?.fadeIn || element.sound?.fadeOut)
+	);
+}
+
 import { TICKS_PER_SECOND } from "@/wasm";
 
 export function resolveEffectiveAudioGain({
@@ -71,7 +84,14 @@ export function resolveEffectiveAudioGain({
 		localTime: Math.round(localTime * TICKS_PER_SECOND),
 	});
 
-	return dBToLinear(resolvedDb);
+	const fade = getFadeGain({
+		sound: element.sound,
+		time: localTime * TICKS_PER_SECOND,
+		duration: element.duration,
+	});
+	return (
+		dBToLinear(resolvedDb) * 10 ** ((element.sound?.level ?? 0) / 20) * fade
+	);
 }
 
 export function buildWaveformGainSamples({

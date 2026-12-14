@@ -25,6 +25,7 @@ import {
 	PaintBoardIcon,
 	SlidersHorizontalIcon,
 } from "@hugeicons/core-free-icons";
+import { SoundTab } from "@/audio/components/sound-tab";
 import { AdjustTab } from "@/color/components/adjust-tab";
 import { GRADE_LAYER_TYPE } from "@/color/grade";
 import { ADJUST_TAB_ID } from "@/color/targets";
@@ -46,7 +47,6 @@ const TRANSFORM_PARAM_KEYS = [
 ] as const;
 
 const BLENDING_PARAM_KEYS = ["opacity", "blendMode"] as const;
-const AUDIO_PARAM_KEYS = ["volume", "muted"] as const;
 const TEXT_PARAM_KEYS = [
 	"content",
 	"fontFamily",
@@ -133,12 +133,7 @@ function buildAudioTab({
 		label: "Audio",
 		icon: <HugeiconsIcon icon={MusicNote03Icon} size={16} />,
 		content: ({ trackId }) => (
-			<ElementParamsTab
-				element={element}
-				trackId={trackId}
-				paramKeys={AUDIO_PARAM_KEYS}
-				sectionKey="audio"
-			/>
+			<SoundTab element={element} trackId={trackId} />
 		),
 	};
 }

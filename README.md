@@ -9,6 +9,7 @@ cockcut is a fork of [OpenCut Classic](https://github.com/OpenCut-app/opencut-cl
 Auto captions run on your device, see [Captions](#captions). To use an AI service instead, and to unlock the rest, go to **Settings > AI** and pick one for each job: OpenAI, Groq, OpenRouter or any server with an OpenAI-compatible API.
 
 - **Speech**: makes captions faster than your device can.
+- **Narration**: reads your text out loud, instead of the voices that run on your device. Works with Groq or your own server.
 - **Text**: translates captions, from the Captions tab.
 - **Pictures**: colors, cuts out, restores or edits photos and makes new pictures, from the AI tab.
 
@@ -75,6 +76,21 @@ Select a video or sound and open the Speed tab on the right.
 - **Play in reverse**: picture and sound. It writes a reversed copy to Media first, and turning it off brings the original back.
 
 Clips that come right after stay attached. It is in `apps/web/src/speed`, `apps/web/src/retime` and `apps/web/src/services/frame-interpolation`.
+
+## Audio
+
+Select a video or sound and open the Audio tab on the right.
+
+- **Volume shape**: fades (also as handles on the clip itself) and even loudness, which brings clips to the same level.
+- **Voice changer**: more than 60 voices, places, devices and effects.
+- **Clean up**: less noise, a clearer voice, one or both channels, and only the voice or only the music of a stereo song. That last one goes by what is in the middle, so it isn't as clean as AI separation.
+- **Equalizer**: low, middle and high, with presets.
+- **Beats**: marks them on the clip, and other clips snap to the marks.
+- **Make room for voices**: writes volume keyframes that turn music down while somebody speaks.
+
+The Sounds tab has 26 tracks and 120 sound effects that the app makes itself, a voice recorder that plays the video meanwhile, and text to speech in Portuguese, English, Spanish, French and Korean. The voice is [Supertonic 2](https://huggingface.co/Supertone/supertonic-2) (OpenRAIL-M licence), which runs in the browser after a 263 MB download.
+
+It is in `apps/web/src/audio`, `apps/web/src/sounds` and `apps/web/src/narration`.
 
 ## Why?
 

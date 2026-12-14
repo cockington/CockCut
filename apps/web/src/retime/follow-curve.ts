@@ -1,9 +1,9 @@
+import { Pacer } from "@/audio/pacer";
+
 const WINDOW_SECONDS = 0.05;
 const SEARCH_SECONDS = 0.012;
 /** The search runs on a copy with this many times fewer samples. */
 const SHRINK = 4;
-/** In milliseconds, so the app keeps responding meanwhile. */
-const MAX_WORK = 8;
 
 /**
  * Plays a sound faster and slower without changing its pitch, for a speed that
@@ -40,12 +40,9 @@ export async function stretchAlong({
 
 	/** Where the piece before would have gone on, in samples of the source. */
 	let follow: number | null = null;
-	let workStart = performance.now();
+	const pacer = new Pacer();
 	for (let start = -half; start < length; start += half) {
-		if (performance.now() - workStart > MAX_WORK) {
-			await takeBreak();
-			workStart = performance.now();
-		}
+		if (pacer.isDue()) await pacer.rest();
 		// The middle of the piece is what has to be on time.
 		const ideal =
 			getSourceTime((start + half) / targetRate) * sampleRate - half * ratio;
@@ -88,18 +85,6 @@ export async function stretchAlong({
 		follow = position + half * ratio;
 	}
 	return output;
-}
-
-/** Unlike a timer, this isn't slowed down while the page is in the background. */
-function takeBreak(): Promise<void> {
-	return new Promise((resolve) => {
-		const { port1, port2 } = new MessageChannel();
-		port1.onmessage = () => {
-			port1.close();
-			resolve();
-		};
-		port2.postMessage(null);
-	});
 }
 
 function mix({ channels }: { channels: Float32Array[] }): Float32Array {

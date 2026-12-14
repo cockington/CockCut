@@ -9,7 +9,7 @@ import {
 } from "./providers";
 
 interface TaskSetup {
-	/** null: captions run on the device, and the rest is off. */
+	/** null: captions and narration run on the device, and the rest is off. */
 	provider: AiProviderId | null;
 	model: string;
 }
@@ -33,6 +33,7 @@ export const useAiStore = create<AiStore>()(
 		(set) => ({
 			tasks: {
 				speech: { provider: null, model: "" },
+				voice: { provider: null, model: "" },
 				text: { provider: null, model: "" },
 				image: { provider: null, model: "" },
 			},
@@ -61,6 +62,15 @@ export const useAiStore = create<AiStore>()(
 		{
 			name: "ai-settings",
 			version: 1,
+			// Settings saved before a task existed don't have it.
+			merge: (saved, current) => {
+				const settings = saved as Partial<AiSettings> | undefined;
+				return {
+					...current,
+					...settings,
+					tasks: { ...current.tasks, ...settings?.tasks },
+				};
+			},
 			partialize: ({ tasks, keys, customUrl }) => ({ tasks, keys, customUrl }),
 		},
 	),

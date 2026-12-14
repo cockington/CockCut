@@ -7,6 +7,7 @@ import { buildClipAnimation, NO_CLIP_MESSAGE } from "@/clip-animations";
 import { applyFilter } from "@/color/targets";
 import { loadFonts } from "@/fonts/google-fonts";
 import { buildTextAnimation } from "@/text-styles/animations";
+import { makeLibrarySound } from "@/sounds/library/library";
 import { applyEffect } from "@/text-styles/edit";
 import {
 	buildTemplateDraft,
@@ -95,6 +96,8 @@ export function useTimelineDragDrop({
 			}),
 		rejectTextStyle: () =>
 			toast.info("That goes on a text. Add one to the timeline first."),
+		makeSound: ({ soundKey }) =>
+			makeLibrarySound({ editor, key: soundKey }),
 		buildTemplate: async ({ templateType }) => {
 			const template = getTextTemplate(templateType);
 			if (!template) throw new Error(`Unknown template '${templateType}'`);

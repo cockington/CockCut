@@ -1,6 +1,7 @@
 import type { CaptionData } from "@/subtitles/captions";
 import type { Grade } from "@/color/types";
 import type { ElementAnimations } from "@/animation/types";
+import type { SoundSettings } from "@/audio/types";
 import type { ClipAnimation } from "@/clip-animations/types";
 import type { TextLook } from "@/text-styles/types";
 import type { Effect } from "@/effects/types";
@@ -109,6 +110,9 @@ interface BaseAudioElement extends BaseTimelineElement {
 	type: "audio";
 	buffer?: AudioBuffer;
 	retime?: RetimeConfig;
+	sound?: SoundSettings;
+	/** Beat marks, in ticks of the source file. */
+	beats?: number[];
 }
 
 export interface UploadAudioElement extends BaseAudioElement {
@@ -142,6 +146,9 @@ export interface VideoElement extends BaseTimelineElement {
 	isSourceAudioEnabled?: boolean;
 	hidden?: boolean;
 	retime?: RetimeConfig;
+	sound?: SoundSettings;
+	/** Beat marks, in ticks of the source file. */
+	beats?: number[];
 	reversedFrom?: ReversedSource;
 	effects?: Effect[];
 	masks?: Mask[];

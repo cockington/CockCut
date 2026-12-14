@@ -92,19 +92,40 @@ function describeFailure({
 	return `${server.name} couldn't do it (error ${status}).${reason}`;
 }
 
-/** Calls the service and returns its JSON, waiting and retrying when it's busy. */
-export async function requestAi({
-	server,
-	path,
-	body,
-	signal,
-}: {
+interface AiRequest {
 	server: AiServer;
 	path: string;
 	/** Form data or something to send as JSON. Without it this is a GET. */
 	body?: FormData | Record<string, unknown>;
 	signal?: AbortSignal;
-}): Promise<unknown> {
+}
+
+/** Calls the service and returns its JSON, waiting and retrying when it's busy. */
+export function requestAi(request: AiRequest): Promise<unknown> {
+	return sendRequest({ ...request, read: (response) => response.json() });
+}
+
+/** The same, for answers that are a file. */
+export function requestAiFile(request: AiRequest): Promise<Blob> {
+	return sendRequest({
+		...request,
+		read: async (response) => {
+			const type = response.headers.get("content-type") ?? "";
+			if (/json|html/.test(type)) throw new Error(`Not a file: ${type}`);
+			return response.blob();
+		},
+	});
+}
+
+async function sendRequest<Answer>({
+	server,
+	path,
+	body,
+	signal,
+	read,
+}: AiRequest & {
+	read: (response: Response) => Promise<Answer>;
+}): Promise<Answer> {
 	const headers: Record<string, string> = {};
 	if (server.key) headers.Authorization = `Bearer ${server.key}`;
 	if (body && !(body instanceof FormData))
@@ -130,7 +151,7 @@ export async function requestAi({
 
 		if (response.ok) {
 			try {
-				return await response.json();
+				return await read(response);
 			} catch (error) {
 				if (isAbort(error)) throw error;
 				throw new AiError({

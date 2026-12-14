@@ -35,7 +35,8 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 
-export function SoundsView() {
+/** Freesound, which needs our server: not in the static version. */
+export function FreesoundView() {
 	return (
 		<div className="flex h-full flex-col">
 			<Tabs defaultValue="sound-effects" className="flex h-full flex-col">

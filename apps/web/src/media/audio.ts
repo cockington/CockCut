@@ -5,12 +5,14 @@ import type {
 	RetimeConfig,
 	SceneTracks,
 } from "@/timeline";
+import { renderClipSound } from "@/audio/render";
+import { needsRendering } from "@/audio/settings";
 import { shouldMaintainPitch } from "@/retime/rate";
 import type { MediaAsset } from "@/media/types";
 import { applyAudioMasteringToBuffer } from "@/media/audio-mastering";
 import type { AudioCapableElement } from "@/timeline/audio-state";
 import {
-	hasAnimatedVolume,
+	hasMovingVolume,
 	isElementMuted,
 	resolveEffectiveAudioGain,
 } from "@/timeline/audio-state";
@@ -20,7 +22,6 @@ import { canTrackHaveAudio } from "@/timeline";
 import { mediaSupportsAudio } from "@/media/media-utils";
 import {
 	getSourceTimeAtClipTime,
-	renderRetimedBuffer,
 	scaleRetime,
 } from "@/retime";
 import { Input, ALL_FORMATS, BlobSource, AudioBufferSink } from "mediabunny";
@@ -223,6 +224,26 @@ export async function collectAudioElements({
 		if (element) audioElements.push(element);
 	}
 	return audioElements;
+}
+
+/** All the sound of the file a clip plays, or null when there is none. */
+export function decodeElementAudio({
+	element,
+	mediaAssets,
+	audioContext,
+}: {
+	element: AudioCapableElement;
+	mediaAssets: MediaAsset[];
+	audioContext: AudioContext;
+}): Promise<AudioBuffer | null> {
+	const mediaMap = new Map(mediaAssets.map((asset) => [asset.id, asset]));
+	if (element.type === "audio") {
+		return resolveAudioBufferForElement({ element, mediaMap, audioContext });
+	}
+	const asset = mediaMap.get(element.mediaId);
+	return asset
+		? resolveAudioBufferForAsset({ asset, audioContext })
+		: Promise.resolve(null);
 }
 
 async function resolveAudioBufferForElement({
@@ -668,19 +689,22 @@ export async function createTimelineAudioBuffer({
 	for (const element of audioElements) {
 		if (element.muted) continue;
 
-		const renderedBuffer = shouldMaintainPitch({
-			rate: element.retime?.rate ?? 1,
-			maintainPitch: element.retime?.maintainPitch,
-		})
-			? await renderRetimedBuffer({
-					audioContext: context,
-					sourceBuffer: element.buffer,
-					trimStart: element.trimStart,
-					clipDuration: element.duration,
-					retime: element.retime,
-					maintainPitch: true,
-				})
-			: undefined;
+		const { sound } = element.timelineElement;
+		const renderedBuffer =
+			needsRendering(sound) ||
+			shouldMaintainPitch({
+				rate: element.retime?.rate ?? 1,
+				maintainPitch: element.retime?.maintainPitch,
+			})
+				? await renderClipSound({
+						audioContext: context,
+						sourceBuffer: element.buffer,
+						trimStart: element.trimStart,
+						clipDuration: element.duration,
+						retime: element.retime,
+						sound,
+					})
+				: undefined;
 
 		mixAudioChannels({
 			element,
@@ -863,7 +887,7 @@ function mixAudioChannels({
 			const lowerIndex = Math.floor(sourceIndex);
 			const upperIndex = Math.min(sourceData.length - 1, lowerIndex + 1);
 			const fraction = sourceIndex - lowerIndex;
-			const gain = hasAnimatedVolume({ element: element.timelineElement })
+			const gain = hasMovingVolume({ element: element.timelineElement })
 				? resolveEffectiveAudioGain({
 						element: element.timelineElement,
 						localTime: clipTime,

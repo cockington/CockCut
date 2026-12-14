@@ -95,6 +95,8 @@ export function buildSeparatedAudioElement({
 			muted: sourceElement.params.muted === true,
 		},
 		retime: sourceElement.retime,
+		sound: sourceElement.sound,
+		beats: sourceElement.beats,
 		animations: cloneVolumeAnimations({
 			animations: sourceElement.animations,
 		}),

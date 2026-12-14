@@ -103,6 +103,7 @@ export interface DragDropConfig {
 	/** The effect or animation was dropped with no text on the timeline. */
 	rejectTextStyle: () => void;
 	/** Resolves once the fonts are there, to measure the text with them. */
+	makeSound: (args: { soundKey: string }) => Promise<MediaAsset | null>;
 	buildTemplate: (args: { templateType: string }) => Promise<TextElementDraft>;
 }
 
@@ -166,6 +167,8 @@ function elementTypeFromDrag({
 			return "effect";
 		case "media":
 			return dragData.mediaType;
+		case "sound":
+			return "audio";
 	}
 }
 
@@ -185,6 +188,9 @@ function getDurationForDrag({
 	dragData: TimelineDragData;
 	mediaAssets: MediaAsset[];
 }): MediaTime {
+	if (dragData.type === "sound") {
+		return toElementDurationTicks({ seconds: dragData.seconds });
+	}
 	if (dragData.type !== "media") return DEFAULT_NEW_ELEMENT_DURATION;
 	const media = mediaAssets.find((asset) => asset.id === dragData.id);
 	return toElementDurationTicks({ seconds: media?.duration });
@@ -629,6 +635,16 @@ export class DragDropController {
 			case "media":
 				this.executeMediaDrop({ target, dragData });
 				return;
+			case "sound":
+				this.config
+					.makeSound({ soundKey: dragData.id })
+					.then((asset) => {
+						if (asset) this.insertMedia({ target, asset });
+					})
+					.catch((error) => {
+						console.error("Failed to add the sound:", error);
+					});
+				return;
 			case "transition":
 				if (target.targetElement) {
 					this.config.applyTransition({
@@ -740,15 +756,22 @@ export class DragDropController {
 		const mediaAsset = this.config
 			.getMediaAssets()
 			.find((asset) => asset.id === dragData.id);
-		if (!mediaAsset) return;
+		if (mediaAsset) this.insertMedia({ target, asset: mediaAsset });
+	}
 
-		const trackType: TrackType =
-			dragData.mediaType === "audio" ? "audio" : "video";
+	private insertMedia({
+		target,
+		asset,
+	}: {
+		target: DropTarget;
+		asset: MediaAsset;
+	}): void {
+		const trackType: TrackType = asset.type === "audio" ? "audio" : "video";
 		const element = buildElementFromMedia({
-			mediaId: mediaAsset.id,
-			mediaType: mediaAsset.type,
-			name: mediaAsset.name,
-			duration: toElementDurationTicks({ seconds: mediaAsset.duration }),
+			mediaId: asset.id,
+			mediaType: asset.type,
+			name: asset.name,
+			duration: toElementDurationTicks({ seconds: asset.duration }),
 			startTime: target.xPosition,
 		});
 		this.insertAtTarget({ element, target, trackType });

@@ -58,6 +58,23 @@ const findElement = ({
 	return element && isReversible(element) ? element : null;
 };
 
+/** Beat marks counted from the other end, without those that fall off. */
+const turnBeats = ({
+	beats,
+	end,
+	from,
+	to,
+}: {
+	beats: number[] | undefined;
+	end: number;
+	from: number;
+	to: number;
+}) =>
+	beats
+		?.map((beat) => Math.round(end - beat))
+		.filter((beat) => beat >= from && beat <= to)
+		.reverse();
+
 /**
  * Plays a clip backwards, from a copy that is written that way: no decoder can
  * go back through a video fast enough. The speed stays as it is.
@@ -98,6 +115,12 @@ export async function reverseClip({
 						trimEnd: ZERO_MEDIA_TIME,
 						sourceDuration: span,
 						reversedFrom: { mediaId, trimStart, trimEnd, sourceDuration },
+						beats: turnBeats({
+							beats: current.beats,
+							end: trimStart + span,
+							from: 0,
+							to: span,
+						}),
 					},
 				},
 			],
@@ -196,6 +219,12 @@ export function playForwards({
 					trimEnd: add(origin.trimEnd, element.trimStart),
 					sourceDuration: origin.sourceDuration,
 					reversedFrom: undefined,
+					beats: turnBeats({
+						beats: element.beats,
+						end: origin.trimStart + (element.sourceDuration ?? 0),
+						from: origin.trimStart,
+						to: origin.trimStart + (element.sourceDuration ?? 0),
+					}),
 				},
 			},
 		],

@@ -14,6 +14,12 @@ export interface MediaDragData extends BaseDragData {
 	targetElementTypes?: MaskableElement["type"][];
 }
 
+/** A sound of the library, which is only made once it's dropped. */
+export interface SoundDragData extends BaseDragData {
+	type: "sound";
+	seconds: number;
+}
+
 export interface TextDragData extends BaseDragData {
 	type: "text";
 	content: string;
@@ -64,6 +70,7 @@ export interface TextAnimationDragData extends BaseDragData {
 
 export type TimelineDragData =
 	| MediaDragData
+	| SoundDragData
 	| TextDragData
 	| StickerDragData
 	| GraphicDragData

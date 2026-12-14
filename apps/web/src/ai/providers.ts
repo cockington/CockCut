@@ -1,5 +1,5 @@
 /** What the app asks an AI service to do. */
-export const AI_TASKS = ["speech", "text", "image"] as const;
+export const AI_TASKS = ["speech", "voice", "text", "image"] as const;
 export type AiTask = (typeof AI_TASKS)[number];
 
 export type AiProviderId = "openai" | "groq" | "openrouter" | "custom";
@@ -37,6 +37,7 @@ export const AI_PROVIDERS: AiProvider[] = [
 		checkPath: "/models",
 		models: {
 			speech: "whisper-large-v3-turbo",
+			voice: "canopylabs/orpheus-v1-english",
 			text: "openai/gpt-oss-120b",
 		},
 	},
@@ -53,7 +54,7 @@ export const AI_PROVIDERS: AiProvider[] = [
 		name: "Custom",
 		baseUrl: "",
 		checkPath: "/models",
-		models: { speech: "", text: "", image: "" },
+		models: { speech: "", voice: "", text: "", image: "" },
 	},
 ];
 
@@ -83,7 +84,7 @@ export function normalizeBaseUrl({ input }: { input: string }): string | null {
 		if (url.protocol !== "https:" && url.protocol !== "http:") return null;
 		const path = url.pathname
 			.replace(
-				/\/(chat\/completions|audio\/transcriptions|images\/(generations|edits)|models)\/?$/,
+				/\/(chat\/completions|audio\/(transcriptions|speech)|images\/(generations|edits)|models)\/?$/,
 				"",
 			)
 			.replace(/\/+$/, "");
