@@ -10,6 +10,7 @@ import {
 	type MotionUnit,
 	type ParticleKind,
 	type Particles,
+	type Piece,
 	type PieceState,
 	type Shine,
 	smooth,
@@ -459,6 +460,9 @@ export function repeated(move: Move, rest = 0.5): Move {
 	};
 }
 
+/** Without real times, the last word is done a bit before the text goes. */
+export const SPOKEN_SHARE = 0.96;
+
 /** For loops: follows the words as if spoken, over the text's whole time. */
 export function spoken(
 	at: (args: {
@@ -468,11 +472,14 @@ export function spoken(
 		/** Rises quickly when the word starts and eases off as it ends. */
 		focus: number;
 		accent: string;
+		piece: Piece;
 	}) => Partial<PieceState>,
 	by: MotionUnit = "word",
 ): Move {
 	return timed({ by, ease: "linear" }, ({ piece, clock }) => {
-		const now = clock.elapsed / 0.96;
+		const now = clock.elapsed / SPOKEN_SHARE;
+		// A share of the text's time, but never too slow for the eye.
+		const rise = clock.seconds > 0 ? (0.1 * clock.elapsed) / clock.seconds : 1;
 		const isActive = now >= piece.start && now < piece.end;
 		return at({
 			said: clamp01(
@@ -480,10 +487,11 @@ export function spoken(
 			),
 			isActive,
 			focus: isActive
-				? smooth((now - piece.start) / 0.04) *
+				? smooth((now - piece.start) / Math.min(0.04, rise)) *
 					(0.5 + 0.5 * smooth((piece.end - now) / 0.03))
 				: 0,
 			accent: clock.accent,
+			piece,
 		});
 	});
 }

@@ -16,9 +16,15 @@ import {
 	REST,
 	type TextAnimationSide,
 } from "./motion";
+import type { WordTime } from "@/subtitles/words";
+import { SPOKEN_SHARE } from "./moves";
 import { getMainColor, isGradient, resolvePaint } from "./paint";
 import { randomSigned } from "./random";
-import type { ActiveTextAnimation } from "./timing";
+import {
+	type ActiveTextAnimation,
+	DEFAULT_ACCENT,
+	DEFAULT_MARK,
+} from "./timing";
 import type { Paint, TextLook, TextOutline } from "./types";
 
 const UNIT_SIZE: Record<MotionUnit, number> = {
@@ -63,6 +69,8 @@ export function drawStyledText({
 	animations: activeAnimations,
 	canvasSize,
 	drawBackground,
+	wordTimes,
+	marks,
 }: {
 	ctx: TextCanvasContext;
 	layout: StyledLayout;
@@ -73,6 +81,10 @@ export function drawStyledText({
 	canvasSize: { width: number; height: number };
 	/** The plain background that any text can have. */
 	drawBackground?: () => void;
+	/** When each word is said, as shares of the text's time. */
+	wordTimes?: WordTime[];
+	/** Words that stand out from the others. */
+	marks?: number[];
 }): void {
 	// An unknown type, from a newer version perhaps, just doesn't animate.
 	const animations = activeAnimations.flatMap(({ side, type, clock }) => {
@@ -90,11 +102,25 @@ export function drawStyledText({
 			side: definition.side,
 		})),
 	);
-	const unit = getFragmentUnit({ look, motions: motions.map((m) => m.motion) });
-	const pieces = buildPieces({ layout });
+	const marked = new Set(marks);
+	const unit = getFragmentUnit({
+		look,
+		motions: motions.map((m) => m.motion),
+		hasMarks: marked.size > 0,
+	});
+	const pieces = buildPieces({ layout, wordTimes });
 	const fragments = buildFragments({ layout, unit });
 	const placed = fragments.map((fragment) =>
-		placeFragment({ fragment, motions, pieces, layout, look }),
+		placeFragment({
+			fragment,
+			motions,
+			pieces,
+			layout,
+			look,
+			color: marked.has(fragment.pieces.word)
+				? (look.mark ?? (look.accent ? DEFAULT_MARK : DEFAULT_ACCENT))
+				: undefined,
+		}),
 	);
 
 	ctx.save();
@@ -459,9 +485,11 @@ function getGlowColor({
 function getFragmentUnit({
 	look,
 	motions,
+	hasMarks,
 }: {
 	look: TextLook;
 	motions: Motion[];
+	hasMarks: boolean;
 }): MotionUnit {
 	const paints = [look.fill, ...(look.lines ?? []).map((line) => line.fill)];
 	const needsLetters =
@@ -469,16 +497,29 @@ function getFragmentUnit({
 		paints.some((paint) => isGradient(paint) && paint.by === "char");
 	return motions.reduce<MotionUnit>(
 		(finest, { by }) => (UNIT_SIZE[by] > UNIT_SIZE[finest] ? by : finest),
-		needsLetters ? "char" : "line",
+		needsLetters ? "char" : hasMarks ? "word" : "line",
 	);
 }
 
 type Pieces = Record<MotionUnit, { pieces: Piece[]; rects: Rect[] }>;
 
-function buildPieces({ layout }: { layout: StyledLayout }): Pieces {
+function buildPieces({
+	layout,
+	wordTimes,
+}: {
+	layout: StyledLayout;
+	wordTimes?: WordTime[];
+}): Pieces {
 	const { glyphs, lines } = layout;
 	const rects = glyphs.map((glyph) => getGlyphRect({ glyph, layout }));
 	const total = Math.max(1, glyphs.length);
+	const times =
+		wordTimes?.length === layout.wordCount
+			? getGlyphTimes({ layout, wordTimes })
+			: glyphs.map((_, index) => ({
+					start: index / total,
+					end: (index + 1) / total,
+				}));
 	const group = ({
 		count,
 		getIndex,
@@ -490,21 +531,27 @@ function buildPieces({ layout }: { layout: StyledLayout }): Pieces {
 		glyphs.forEach((_, index) => {
 			members[getIndex(index)]?.push(index);
 		});
+		const areas = members.map((indices) =>
+			indices.length === 0
+				? layout.rect
+				: unionRects({ rects: indices.map((member) => rects[member]) }),
+		);
 		return {
 			pieces: members.map((indices, index) =>
 				buildPiece({
 					index,
 					count,
-					start: (indices[0] ?? 0) / total,
-					end: ((indices[indices.length - 1] ?? 0) + 1) / total,
+					start: times[indices[0]]?.start ?? 0,
+					end: times[indices[indices.length - 1]]?.end ?? 1,
 					text: indices.map((member) => glyphs[member].text).join(""),
+					toMiddle: getDistance({
+						from: areas[index],
+						to: layout.rect,
+						em: layout.fontSize,
+					}),
 				}),
 			),
-			rects: members.map((indices) =>
-				indices.length === 0
-					? layout.rect
-					: unionRects({ rects: indices.map((member) => rects[member]) }),
-			),
+			rects: areas,
 		};
 	};
 	const whole = group({ count: 1, getIndex: () => 0 });
@@ -520,6 +567,40 @@ function buildPieces({ layout }: { layout: StyledLayout }): Pieces {
 		}),
 		char: group({ count: glyphs.length, getIndex: (index) => index }),
 	};
+}
+
+/** From the middle of one to the middle of the other. */
+function getDistance({
+	from,
+	to,
+	em,
+}: {
+	from: Rect;
+	to: Rect;
+	em: number;
+}): { x: number; y: number } {
+	return {
+		x: (to.left + to.width / 2 - from.left - from.width / 2) / em,
+		y: (to.top + to.height / 2 - from.top - from.height / 2) / em,
+	};
+}
+
+/** Shares the time of each word out between its letters. */
+function getGlyphTimes({
+	layout: { glyphs, wordCount },
+	wordTimes,
+}: {
+	layout: StyledLayout;
+	wordTimes: WordTime[];
+}): WordTime[] {
+	const sizes = new Array<number>(wordCount).fill(0);
+	const places = glyphs.map(({ word }) => sizes[word]++);
+	return glyphs.map(({ word }, index) => {
+		const { start, end } = wordTimes[word];
+		const at = (place: number) =>
+			(start + ((end - start) * place) / sizes[word]) / SPOKEN_SHARE;
+		return { start: at(places[index]), end: at(places[index] + 1) };
+	});
 }
 
 function getGlyphRect({
@@ -596,12 +677,14 @@ function placeFragment({
 	pieces,
 	layout,
 	look,
+	color,
 }: {
 	fragment: Fragment;
 	motions: { motion: Motion; clock: Clock; side: TextAnimationSide }[];
 	pieces: Pieces;
 	layout: StyledLayout;
 	look: TextLook;
+	color?: string;
 }): PlacedFragment {
 	const placed: PlacedFragment = {
 		...fragment,
@@ -612,6 +695,7 @@ function placeFragment({
 		alpha: 1,
 		blur: 0,
 		fill: 1,
+		color,
 		ghosts: [],
 	};
 	for (const { motion, clock, side } of motions) {

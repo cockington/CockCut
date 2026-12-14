@@ -2,6 +2,11 @@ import { mediaTimeFromSeconds } from "@/wasm";
 import type { TextElement } from "@/timeline";
 import { buildTextAnimation, getTextAnimationDefinition } from "./animations";
 import {
+	CAPTION_STYLE_CATEGORIES,
+	CAPTION_STYLES,
+	type CaptionStyleCategory,
+} from "./catalog/captions";
+import {
 	TEXT_EFFECT_CATEGORIES,
 	TEXT_EFFECTS,
 	type TextEffectCategory,
@@ -26,6 +31,11 @@ export interface TextTemplatePreset extends TextTemplateRecipe {
 	category: TextTemplateCategory;
 }
 
+export interface CaptionStylePreset extends TextTemplateRecipe {
+	type: string;
+	category: CaptionStyleCategory;
+}
+
 export type TextElementDraft = Partial<Omit<TextElement, "type" | "id">>;
 
 export const TEXT_EFFECT_PRESETS: TextEffectPreset[] =
@@ -47,6 +57,19 @@ export const TEXT_TEMPLATE_PRESETS: TextTemplatePreset[] =
 		})),
 	);
 
+export const CAPTION_STYLE_PRESETS: CaptionStylePreset[] =
+	CAPTION_STYLE_CATEGORIES.flatMap(({ id: category }) =>
+		Object.entries(CAPTION_STYLES[category]).map(([type, recipe]) => ({
+			...recipe,
+			type,
+			category,
+		})),
+	);
+
+const captionStyles = new Map(
+	CAPTION_STYLE_PRESETS.map((entry) => [entry.type, entry]),
+);
+
 const effects = new Map(
 	TEXT_EFFECT_PRESETS.map((entry) => [entry.type, entry]),
 );
@@ -54,6 +77,7 @@ const templates = new Map(
 	TEXT_TEMPLATE_PRESETS.map((entry) => [entry.type, entry]),
 );
 
+export const getCaptionStyle = (type: string) => captionStyles.get(type);
 export const getTextEffect = (type: string) => effects.get(type);
 export const getTextTemplate = (type: string) => templates.get(type);
 
@@ -137,7 +161,8 @@ export function buildTemplateDraft({
 
 /** Keys that don't exist, so that a test can catch them. */
 export function findBrokenTemplateAnimations(): string[] {
-	return TEXT_TEMPLATE_PRESETS.flatMap(({ type, ...template }) =>
+	const all = [...TEXT_TEMPLATE_PRESETS, ...CAPTION_STYLE_PRESETS];
+	return all.flatMap(({ type, ...template }) =>
 		(["in", "out", "loop"] as const).flatMap((side) => {
 			const key = template[side];
 			return key && !getTextAnimationDefinition({ side, type: key })

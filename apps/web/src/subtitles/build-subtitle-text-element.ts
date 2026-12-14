@@ -6,7 +6,7 @@ import {
 } from "@/text/layout";
 import { DEFAULTS } from "@/timeline/defaults";
 import { mediaTimeFromSeconds } from "@/wasm";
-import type { CreateTextElement, TextElement } from "@/timeline";
+import type { CreateTextElement } from "@/timeline";
 import type { TextBackground } from "@/text/background";
 import type {
 	TextAlign,
@@ -250,32 +250,6 @@ function resolvePositionY({
 	return (
 		canvasHeight - margin - (visualRect.top + visualRect.height) - canvasCenterY
 	);
-}
-
-/** Breaks new words for a caption the way a new caption would be. */
-export function rewrapCaption({
-	text,
-	element,
-	canvasSize,
-}: {
-	text: string;
-	element: TextElement;
-	canvasSize: { width: number; height: number };
-}): string {
-	const ctx = createMeasurementContext();
-	if (!ctx) return text;
-	const { fontFamily, fontSize, fontWeight, fontStyle, letterSpacing } =
-		element.params;
-	const size =
-		Number(fontSize ?? SUBTITLE_FONT_SIZE) *
-		(canvasSize.height / FONT_SIZE_SCALE_REFERENCE);
-	ctx.font = `${fontStyle === "italic" ? "italic" : "normal"} ${fontWeight ?? "bold"} ${size}px ${quoteFontFamily({ fontFamily: String(fontFamily ?? "Arial") })}, sans-serif`;
-	setCanvasLetterSpacing({ ctx, letterSpacingPx: Number(letterSpacing ?? 0) });
-	return wrapSubtitleText({
-		ctx,
-		text,
-		maxWidth: canvasSize.width * SUBTITLE_MAX_WIDTH_RATIO,
-	});
 }
 
 export function buildSubtitleTextElement({

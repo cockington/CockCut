@@ -6,7 +6,7 @@ cockcut is a fork of [OpenCut Classic](https://github.com/OpenCut-app/opencut-cl
 
 ## AI
 
-Auto captions run on your device. To use an AI service instead, and to unlock the rest, go to **Settings > AI** and pick one for each job: OpenAI, Groq, OpenRouter or any server with an OpenAI-compatible API.
+Auto captions run on your device, see [Captions](#captions). To use an AI service instead, and to unlock the rest, go to **Settings > AI** and pick one for each job: OpenAI, Groq, OpenRouter or any server with an OpenAI-compatible API.
 
 - **Speech**: makes captions faster than your device can.
 - **Text**: translates captions, from the Captions tab.
@@ -48,11 +48,21 @@ The Text tab has five lists:
 
 - **Templates**: 105 ready-made texts with their own fonts, styles and animations. Click **+** to add one at the playhead, or drag it onto the timeline, then type your own words.
 - **Effects**: 157 styles (outlines, neon, gradients, metal, 3D, bubbles, curved text...).
-- **In**, **Out** and **Loop**: 182, 100 and 91 animations modelled on CapCut's, including word-by-word captions.
+- **In**, **Out** and **Loop**: 182, 100 and 105 animations modelled on CapCut's, including word-by-word captions.
 
 Effects and animations go on the selected texts, or the one at the playhead; you can also drag them onto a text. To fine-tune one, use the Style and Animations tabs on the right.
 
 They are in `apps/web/src/text-styles/catalog`.
+
+## Captions
+
+The Captions tab writes down what is said, with the time of every word.
+
+- **Create**: finds out the language by itself (or pick one of 66), listens to everything or only the selected clips, and cuts the text into single words, short captions or whole lines. Paste a script and it is only matched to the voice. It also imports SRT, VTT, ASS and LRC files and exports SRT, VTT and TXT.
+- **Styles**: 112 looks modelled on CapCut's, most of which follow the voice word by word. One click changes every caption, and so do the size and height sliders.
+- **Edit**: a list that follows the playhead. Type to correct, **Enter** splits a caption and **Backspace** at its start joins it to the one before. It can also replace text, remove "uh" and "um" or the punctuation, and highlight words.
+
+The speech model runs in the browser: 145, 300 or 760 MB, downloaded once. It is all in `apps/web/src/subtitles` and `apps/web/src/transcription`.
 
 ## Why?
 

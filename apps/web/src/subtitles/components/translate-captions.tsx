@@ -5,9 +5,10 @@ import { toast } from "sonner";
 import { isAbort } from "@/ai/client";
 import { AiSetupNotice } from "@/ai/components/setup-notice";
 import { useAiConnection } from "@/ai/store";
-import { TRANSLATION_LANGUAGES, translateLines } from "@/ai/translate";
+import { TRANSLATION_LANGUAGES } from "@/ai/translate";
 import { SectionField } from "@/components/section";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -16,71 +17,35 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import type { EditorCore } from "@/core";
+import { Switch } from "@/components/ui/switch";
 import { useEditor } from "@/editor/use-editor";
-import { rewrapCaption } from "@/subtitles/build-subtitle-text-element";
-import { getTextTracks } from "@/text-styles/targets";
-
-/** Generated and imported captions; other texts are left alone. */
-function getCaptions({ editor }: { editor: EditorCore }) {
-	return getTextTracks({ tracks: editor.scenes.getActiveScene().tracks })
-		.flatMap((track) =>
-			track.elements.map((element) => ({ trackId: track.id, element })),
-		)
-		.filter(
-			({ element }) =>
-				/^Caption \d+$/.test(element.name) &&
-				String(element.params.content ?? "").trim() !== "",
-		)
-		.sort((a, b) => a.element.startTime - b.element.startTime);
-}
+import { translateCaptions } from "../edit";
+import { useCaptionTrack } from "./use-caption-track";
 
 export function TranslateCaptions() {
 	const editor = useEditor();
-	const count = useEditor((current) => getCaptions({ editor: current }).length);
+	const { track } = useCaptionTrack();
 	const connection = useAiConnection({ task: "text" });
 	const [language, setLanguage] = useState("English");
+	const [keepsOriginal, setKeepsOriginal] = useState(false);
 	const [request, setRequest] = useState<AbortController | null>(null);
+	const count = track?.captions.length ?? 0;
 
 	const translate = async () => {
-		if (!connection) return;
-		const captions = getCaptions({ editor });
+		if (!connection || !track) return;
 		const controller = new AbortController();
 		setRequest(controller);
 		try {
-			const lines = await translateLines({
+			const done = await translateCaptions({
+				editor,
 				connection,
+				trackId: track.id,
 				language,
+				keepsOriginal,
 				signal: controller.signal,
-				lines: captions.map(({ element }) =>
-					String(element.params.content).replace(/\s+/g, " ").trim(),
-				),
 			});
-			const current = new Map(
-				getCaptions({ editor }).map((caption) => [caption.element.id, caption]),
-			);
-			const { canvasSize } = editor.project.getActive().settings;
-			// Skip any that were deleted or rewritten in the meantime.
-			const updates = captions.flatMap(({ element }, index) => {
-				const now = current.get(element.id);
-				if (!now || now.element.params.content !== element.params.content)
-					return [];
-				const content = rewrapCaption({
-					text: lines[index],
-					element: now.element,
-					canvasSize,
-				});
-				return [
-					{
-						trackId: now.trackId,
-						elementId: element.id,
-						patch: { params: { ...now.element.params, content } },
-					},
-				];
-			});
-			editor.timeline.updateElements({ updates });
 			toast.success(
-				`Translated ${updates.length} ${updates.length === 1 ? "caption" : "captions"}`,
+				`Translated ${done} ${done === 1 ? "caption" : "captions"}`,
 			);
 		} catch (error) {
 			if (isAbort(error)) return;
@@ -110,6 +75,16 @@ export function TranslateCaptions() {
 							))}
 						</SelectContent>
 					</Select>
+					<div className="flex items-center justify-between">
+						<Label htmlFor="keep-original" className="text-xs">
+							Show both languages
+						</Label>
+						<Switch
+							id="keep-original"
+							checked={keepsOriginal}
+							onCheckedChange={setKeepsOriginal}
+						/>
+					</div>
 					<Button
 						variant="secondary"
 						disabled={count === 0 || request !== null}

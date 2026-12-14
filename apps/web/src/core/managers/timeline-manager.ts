@@ -1,3 +1,4 @@
+import { keepWordsInPlace } from "@/subtitles/captions";
 import type { ElementRef } from "@/timeline/types";
 import type { TextAnimationSide } from "@/text-styles/motion";
 import { TEXT_ANIMATION_FIELDS } from "@/text-styles/timing";
@@ -898,9 +899,11 @@ export class TimelineManager {
 
 			const nextElements = track.elements.map((element) => {
 				const overlay = this.previewOverlay.get(element.id);
-				return overlay
-					? ({ ...element, ...overlay } as TimelineElement)
-					: element;
+				if (!overlay) return element;
+				const next = { ...element, ...overlay } as TimelineElement;
+				return element.type === "text" && next.type === "text"
+					? keepWordsInPlace({ before: element, after: next })
+					: next;
 			});
 
 			return { ...track, elements: nextElements } as TTrack;

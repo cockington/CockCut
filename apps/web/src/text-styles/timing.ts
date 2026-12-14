@@ -3,6 +3,7 @@ import {
 	getActiveClipAnimation,
 } from "@/clip-animations/timing";
 import type { ClipAnimation } from "@/clip-animations/types";
+import type { CaptionData } from "@/subtitles/captions";
 import { TICKS_PER_SECOND } from "@/wasm";
 import type { Clock, TextAnimationSide } from "./motion";
 import type { TextLook } from "./types";
@@ -12,11 +13,14 @@ export const TEXT_ANIMATION_FIELDS = {
 	loop: "animationLoop",
 } as const satisfies Record<TextAnimationSide, string>;
 
-const DEFAULT_ACCENT = "#ffe135";
+export const DEFAULT_ACCENT = "#ffe135";
+/** Next to an accent, which is already the colour of the spoken word. */
+export const DEFAULT_MARK = "#ff5c5c";
 
 export interface StyledText {
 	duration: number;
 	look?: TextLook;
+	caption?: CaptionData;
 	animationIn?: ClipAnimation;
 	animationOut?: ClipAnimation;
 	/** Its duration is that of one cycle. */
@@ -33,11 +37,18 @@ export interface ActiveTextAnimation {
 /** Other texts are drawn the plain way. */
 export function isStyledText({
 	look,
+	caption,
 	animationIn,
 	animationOut,
 	animationLoop,
 }: StyledText): boolean {
-	return Boolean(look || animationIn || animationOut || animationLoop);
+	return Boolean(
+		look ||
+			animationIn ||
+			animationOut ||
+			animationLoop ||
+			caption?.marks?.length,
+	);
 }
 
 /** `time` counts from the start of the text. */

@@ -1,5 +1,5 @@
 import type { TextAnimationCatalog } from "../animations";
-import { mix, smooth } from "../motion";
+import { EASE, mix, smooth } from "../motion";
 import {
 	RAINBOW,
 	cycle,
@@ -51,7 +51,8 @@ export const TEXT_LOOPS: TextAnimationCatalog = {
 		"one-word-at-a-time": [
 			"One Word at a Time",
 			1,
-			spoken(({ isActive, focus }) => ({
+			spoken(({ isActive, focus, piece }) => ({
+				...piece.toMiddle,
 				alpha: isActive ? 1 : 0,
 				scaleX: 0.8 + focus * 0.25,
 				scaleY: 0.8 + focus * 0.25,
@@ -93,6 +94,140 @@ export const TEXT_LOOPS: TextAnimationCatalog = {
 				rotate: -focus * 3,
 				color: isActive ? accent : undefined,
 			})),
+		],
+		"word-pill": [
+			"Word Pill",
+			1,
+			spoken(({ focus, isActive, accent }) =>
+				isActive
+					? { box: { color: accent, shape: "pill", alpha: focus } }
+					: {},
+			),
+		],
+		"word-brush": [
+			"Word Brush",
+			1,
+			spoken(({ isActive, accent }) =>
+				isActive ? { box: { color: accent, shape: "brush" } } : {},
+			),
+		],
+		"word-slant": [
+			"Slanted Box",
+			1,
+			spoken(({ focus, isActive, accent }) =>
+				isActive
+					? {
+							box: { color: accent, shape: "slant" },
+							scaleX: 1 + focus * 0.08,
+							scaleY: 1 + focus * 0.08,
+						}
+					: {},
+			),
+		],
+		"word-marker": [
+			"Marker",
+			1,
+			spoken(({ said, accent }) =>
+				said > 0
+					? {
+							box: {
+								color: accent,
+								shape: "underline",
+								alpha: smooth(said * 4),
+							},
+						}
+					: {},
+			),
+		],
+		"word-strike-in": [
+			"Stamp Words",
+			1,
+			spoken(({ said }) => {
+				const landed = smooth(said * 5);
+				return {
+					alpha: said > 0 ? landed : 0,
+					scaleX: 1.9 - landed * 0.9,
+					scaleY: 1.9 - landed * 0.9,
+				};
+			}),
+		],
+		"word-rise": [
+			"Rising Words",
+			1,
+			spoken(({ said }) => {
+				const risen = smooth(said * 4);
+				return { alpha: risen, y: (1 - risen) * 0.5 };
+			}),
+		],
+		"word-drop": [
+			"Dropping Words",
+			1,
+			spoken(({ said }) => {
+				const fallen = EASE.bounce(Math.min(1, said * 2));
+				return {
+					alpha: said > 0 ? smooth(said * 8) : 0,
+					y: (fallen - 1) * 0.7,
+				};
+			}),
+		],
+		"word-focus-in": [
+			"Focusing Words",
+			1,
+			spoken(({ said }) => {
+				const clear = smooth(said * 4);
+				return { alpha: clear, blur: (1 - clear) * 0.25 };
+			}),
+		],
+		"word-swing": [
+			"Swinging Words",
+			1,
+			spoken(({ said, isActive, accent }) => ({
+				alpha: said > 0 ? 1 : 0,
+				rotate: Math.sin(said * 12) * 14 * (1 - smooth(said * 1.5)),
+				color: isActive ? accent : undefined,
+			})),
+		],
+		"word-fill-in": [
+			"Fill In",
+			1,
+			spoken(({ said }) => ({ fill: smooth(said * 2) }), "char"),
+		],
+		"word-shake": [
+			"Shaking Word",
+			1,
+			spoken(({ said, focus, isActive, accent }) => ({
+				x: Math.sin(said * 46) * 0.05 * focus,
+				rotate: Math.cos(said * 38) * 4 * focus,
+				scaleX: 1 + focus * 0.12,
+				scaleY: 1 + focus * 0.12,
+				color: isActive ? accent : undefined,
+			})),
+		],
+		"word-type": [
+			"Typed Along",
+			1,
+			spoken(({ said }) => ({ alpha: said > 0 ? 1 : 0 }), "char"),
+		],
+		"word-stretch": [
+			"Stretching Word",
+			1,
+			spoken(({ focus, isActive, accent }) => ({
+				scaleY: 1 + focus * 0.4,
+				color: isActive ? accent : undefined,
+			})),
+		],
+		"one-word-slam": [
+			"One Word Slam",
+			1,
+			spoken(({ said, isActive, piece }) => {
+				const landed = smooth(said * 6);
+				return {
+					...piece.toMiddle,
+					alpha: isActive ? landed : 0,
+					scaleX: 2.2 - landed * 1.2,
+					scaleY: 2.2 - landed * 1.2,
+				};
+			}),
 		],
 	},
 	basic: {

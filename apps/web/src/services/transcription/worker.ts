@@ -1,18 +1,24 @@
 import {
-	pipeline,
-	type AutomaticSpeechRecognitionPipeline,
+	AutomaticSpeechRecognitionPipeline,
 	type AutomaticSpeechRecognitionOutput,
+	pipeline,
+	Tensor,
+	type WhisperForConditionalGeneration,
 } from "@huggingface/transformers";
+import type { AudioPiece } from "@/transcription/audio-pieces";
 import type { TranscriptionSegment } from "@/transcription/types";
-import {
-	DEFAULT_CHUNK_LENGTH_SECONDS,
-	DEFAULT_STRIDE_SECONDS,
-} from "@/transcription/audio";
 
 export type WorkerMessage =
 	| { type: "init"; modelId: string }
-	| { type: "transcribe"; audio: Float32Array; language: string }
-	| { type: "cancel" };
+	| {
+			type: "transcribe";
+			audio: Float32Array;
+			/** Where somebody speaks, each short enough for the model. */
+			pieces: AudioPiece[];
+			sampleRate: number;
+			/** Null to find out from the audio. */
+			language: string | null;
+	  };
 
 export type WorkerResponse =
 	| { type: "init-progress"; progress: number }
@@ -21,35 +27,27 @@ export type WorkerResponse =
 	| { type: "transcribe-progress"; progress: number }
 	| {
 			type: "transcribe-complete";
-			text: string;
 			segments: TranscriptionSegment[];
+			language: string | null;
 	  }
-	| { type: "transcribe-error"; error: string }
-	| { type: "cancelled" };
+	| { type: "transcribe-error"; error: string };
+
+/** Less than this is only the settings of a model. */
+const MIN_MODEL_BYTES = 10_000_000;
+
+/** The language is judged from the longest pieces, up to this many. */
+const LANGUAGE_SAMPLES = 3;
 
 let transcriber: AutomaticSpeechRecognitionPipeline | null = null;
-let cancelled = false;
 let lastReportedProgress = -1;
 const fileBytes = new Map<string, { loaded: number; total: number }>();
 
+const send = (response: WorkerResponse) => self.postMessage(response);
+
 self.onmessage = async (event: MessageEvent<WorkerMessage>) => {
 	const message = event.data;
-
-	switch (message.type) {
-		case "init":
-			await handleInit({ modelId: message.modelId });
-			break;
-		case "transcribe":
-			await handleTranscribe({
-				audio: message.audio,
-				language: message.language,
-			});
-			break;
-		case "cancel":
-			cancelled = true;
-			self.postMessage({ type: "cancelled" } satisfies WorkerResponse);
-			break;
-	}
+	if (message.type === "init") await handleInit(message);
+	else await handleTranscribe(message);
 };
 
 async function handleInit({ modelId }: { modelId: string }) {
@@ -92,85 +90,140 @@ async function handleInit({ modelId }: { modelId: string }) {
 					totalSize += total;
 				}
 
-				if (totalSize === 0) return;
+				// The small files come first, and would show as all of it.
+				if (totalSize < MIN_MODEL_BYTES) return;
 
 				const overallProgress = (totalLoaded / totalSize) * 100;
 				const roundedProgress = Math.floor(overallProgress);
 
 				if (roundedProgress !== lastReportedProgress) {
 					lastReportedProgress = roundedProgress;
-					self.postMessage({
-						type: "init-progress",
-						progress: roundedProgress,
-					} satisfies WorkerResponse);
+					send({ type: "init-progress", progress: roundedProgress });
 				}
 			},
 		})) as unknown as AutomaticSpeechRecognitionPipeline;
 
-		self.postMessage({ type: "init-complete" } satisfies WorkerResponse);
+		send({ type: "init-complete" });
 	} catch (error) {
-		self.postMessage({
+		send({
 			type: "init-error",
 			error: error instanceof Error ? error.message : "Failed to load model",
-		} satisfies WorkerResponse);
+		});
 	}
+}
+
+/** The library would take everything for English, so ask the model itself. */
+async function detectLanguage({
+	speech,
+	samples,
+}: {
+	speech: AutomaticSpeechRecognitionPipeline;
+	samples: Float32Array[];
+}): Promise<string | null> {
+	const model = speech.model as WhisperForConditionalGeneration;
+	const config = model.generation_config as unknown as {
+		is_multilingual?: boolean;
+		decoder_start_token_id: number;
+		lang_to_id: Record<string, number>;
+	} | null;
+	if (!config?.is_multilingual) return null;
+	const scores = new Map<string, number>();
+	for (const audio of samples) {
+		const { input_features } = await speech.processor(audio);
+		const { logits } = await model({
+			input_features,
+			decoder_input_ids: new Tensor(
+				"int64",
+				BigInt64Array.from([BigInt(config.decoder_start_token_id)]),
+				[1, 1],
+			),
+		});
+		const languages = Object.entries(config.lang_to_id);
+		const values = languages.map(([, id]) => Number(logits.data[id]));
+		const highest = Math.max(...values);
+		const total = values.reduce(
+			(sum, value) => sum + Math.exp(value - highest),
+			0,
+		);
+		languages.forEach(([token], index) => {
+			const share = Math.exp(values[index] - highest) / total;
+			scores.set(token, (scores.get(token) ?? 0) + share * audio.length);
+		});
+	}
+	const [best] = [...scores].sort(([, a], [, b]) => b - a);
+	return best ? best[0].replace(/[<|>]/g, "") : null;
+}
+
+function readWords({
+	output,
+	offset,
+	duration,
+}: {
+	output: AutomaticSpeechRecognitionOutput;
+	offset: number;
+	duration: number;
+}): TranscriptionSegment[] {
+	const words = (output.chunks ?? []).flatMap(({ text, timestamp }) => {
+		if (!text.trim()) return [];
+		const start = Math.min(duration, timestamp[0] ?? 0);
+		const end = Math.min(duration, Math.max(start, timestamp[1] ?? duration));
+		return [{ text: text.trim(), start: start + offset, end: end + offset }];
+	});
+	if (words.length === 0) return [];
+	return [
+		{
+			text: output.text.trim(),
+			start: words[0].start,
+			end: words[words.length - 1].end,
+			words,
+		},
+	];
 }
 
 async function handleTranscribe({
 	audio,
-	language,
-}: {
-	audio: Float32Array;
-	language: string;
-}) {
-	if (!transcriber) {
-		self.postMessage({
-			type: "transcribe-error",
-			error: "Model not initialized",
-		} satisfies WorkerResponse);
+	pieces,
+	sampleRate,
+	language: wanted,
+}: Extract<WorkerMessage, { type: "transcribe" }>) {
+	const speech = transcriber;
+	if (!speech) {
+		send({ type: "transcribe-error", error: "Model not initialized" });
 		return;
 	}
 
-	cancelled = false;
-
 	try {
-		const rawResult = await transcriber(audio, {
-			chunk_length_s: DEFAULT_CHUNK_LENGTH_SECONDS,
-			stride_length_s: DEFAULT_STRIDE_SECONDS,
-			language: language === "auto" ? undefined : language,
-			return_timestamps: true,
-		});
-
-		if (cancelled) return;
-
-		const result: AutomaticSpeechRecognitionOutput = Array.isArray(rawResult)
-			? rawResult[0]
-			: rawResult;
+		const listen = ({ start, end }: AudioPiece) => audio.slice(start, end);
+		const longest = [...pieces]
+			.sort((a, b) => b.end - b.start - (a.end - a.start))
+			.slice(0, LANGUAGE_SAMPLES);
+		const language =
+			wanted ??
+			(await detectLanguage({ speech, samples: longest.map(listen) }));
 
 		const segments: TranscriptionSegment[] = [];
-
-		if (result.chunks) {
-			for (const chunk of result.chunks) {
-				if (chunk.timestamp && chunk.timestamp.length >= 2) {
-					segments.push({
-						text: chunk.text,
-						start: chunk.timestamp[0] ?? 0,
-						end: chunk.timestamp[1] ?? chunk.timestamp[0] ?? 0,
-					});
-				}
-			}
+		for (const [index, piece] of pieces.entries()) {
+			send({
+				type: "transcribe-progress",
+				progress: Math.round((index / pieces.length) * 100),
+			});
+			const output = await speech(listen(piece), {
+				return_timestamps: "word",
+				...(language && { language, task: "transcribe" }),
+			});
+			segments.push(
+				...readWords({
+					output: Array.isArray(output) ? output[0] : output,
+					offset: piece.start / sampleRate,
+					duration: (piece.end - piece.start) / sampleRate,
+				}),
+			);
 		}
-
-		self.postMessage({
-			type: "transcribe-complete",
-			text: result.text,
-			segments,
-		} satisfies WorkerResponse);
+		send({ type: "transcribe-complete", segments, language });
 	} catch (error) {
-		if (cancelled) return;
-		self.postMessage({
+		send({
 			type: "transcribe-error",
 			error: error instanceof Error ? error.message : "Transcription failed",
-		} satisfies WorkerResponse);
+		});
 	}
 }

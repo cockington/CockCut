@@ -2,13 +2,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { AiError, type AiConnection, requestAi } from "../client";
 import { getRequestSize } from "../images";
 import { normalizeBaseUrl } from "../providers";
-import {
-	encodeWav,
-	readSegments,
-	splitIntoPhrases,
-	splitLongAudio,
-	transcribeWithAi,
-} from "../speech";
+import { splitIntoPhrases, splitLongAudio } from "@/transcription/audio-pieces";
+import { encodeWav, readSegments, transcribeWithAi } from "../speech";
 import { getAiConnection } from "../store";
 import { readNumberedLines, translateLines } from "../translate";
 

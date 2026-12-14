@@ -1,32 +1,27 @@
-import type {
-	TranscriptionModel,
-	TranscriptionModelId,
-} from "./types";
+import type { TranscriptionModel, TranscriptionModelId } from "./types";
 
+/** The "timestamped" ones can also tell when each word is said. */
 export const TRANSCRIPTION_MODELS: TranscriptionModel[] = [
 	{
-		id: "whisper-tiny",
-		name: "Tiny",
-		huggingFaceId: "onnx-community/whisper-tiny",
-		description: "Fastest, lower accuracy",
+		id: "whisper-base",
+		name: "Fast",
+		huggingFaceId: "onnx-community/whisper-base_timestamped",
+		megabytes: 145,
+		description: "Good for clear English.",
 	},
 	{
 		id: "whisper-small",
-		name: "Small",
-		huggingFaceId: "onnx-community/whisper-small",
-		description: "Good balance of speed and accuracy",
-	},
-	{
-		id: "whisper-medium",
-		name: "Medium",
-		huggingFaceId: "onnx-community/whisper-medium",
-		description: "Higher accuracy, slower",
+		name: "Balanced",
+		huggingFaceId: "onnx-community/whisper-small_timestamped",
+		megabytes: 300,
+		description: "Good for most videos and languages.",
 	},
 	{
 		id: "whisper-large-v3-turbo",
-		name: "Large v3 Turbo",
-		huggingFaceId: "onnx-community/whisper-large-v3-turbo",
-		description: "Best accuracy, requires WebGPU for good performance",
+		name: "Best",
+		huggingFaceId: "onnx-community/whisper-large-v3-turbo_timestamped",
+		megabytes: 760,
+		description: "For music, accents and noise. Needs a good graphics card.",
 	},
 ];
 

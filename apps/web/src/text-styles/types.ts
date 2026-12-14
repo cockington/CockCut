@@ -134,6 +134,8 @@ export interface TextLook extends Omit<LineLook, "size" | "font"> {
 	isUppercase?: boolean;
 	/** The colour of the word being spoken, in caption animations. */
 	accent?: string;
+	/** The colour of marked words, which shouldn't look like the spoken one. */
+	mark?: string;
 	/** By line; the last one also applies to any line after it. */
 	lines?: LineLook[];
 }

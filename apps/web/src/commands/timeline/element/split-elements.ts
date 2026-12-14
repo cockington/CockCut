@@ -11,6 +11,7 @@ import { splitAnimationsAtTime } from "@/animation";
 import { omitAnimation } from "@/clip-animations";
 import { omitTransition } from "@/transitions";
 import { getSourceSpanAtClipTime } from "@/retime";
+import { splitCaptionAtTime } from "@/subtitles/captions";
 import {
 	addMediaTime,
 	type MediaTime,
@@ -126,6 +127,11 @@ export class SplitElementsCommand extends Command {
 					element: omitTransition(element),
 					side: "in",
 				});
+				// A caption is cut between its words; other texts are just repeated.
+				const halves =
+					element.type === "text"
+						? splitCaptionAtTime({ element, time: relativeTime })
+						: null;
 				let splitResult: TimelineElement[];
 
 				const leftTrimEnd = addMediaTime({
@@ -141,6 +147,7 @@ export class SplitElementsCommand extends Command {
 					splitResult = [
 						{
 							...left,
+							...halves?.left,
 							duration: leftVisibleDuration,
 							trimEnd: leftTrimEnd,
 							name: `${element.name} (left)`,
@@ -157,6 +164,7 @@ export class SplitElementsCommand extends Command {
 					splitResult = [
 						{
 							...right,
+							...halves?.right,
 							id: newId,
 							startTime: this.splitTime,
 							duration: rightVisibleDuration,
@@ -175,6 +183,7 @@ export class SplitElementsCommand extends Command {
 					splitResult = [
 						{
 							...left,
+							...halves?.left,
 							duration: leftVisibleDuration,
 							trimEnd: leftTrimEnd,
 							name: `${element.name} (left)`,
@@ -183,6 +192,7 @@ export class SplitElementsCommand extends Command {
 						},
 						{
 							...right,
+							...halves?.right,
 							id: secondElementId,
 							startTime: this.splitTime,
 							duration: rightVisibleDuration,

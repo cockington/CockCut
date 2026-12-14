@@ -7,7 +7,12 @@ import { getStyledRect } from "./boxes";
 import { drawStyledText } from "./draw";
 import { layoutStyledText } from "./layout";
 import type { TextAnimationSide } from "./motion";
-import { getTemplateFonts, getTextEffect, getTextTemplate } from "./presets";
+import {
+	getCaptionStyle,
+	getTemplateFonts,
+	getTextEffect,
+	getTextTemplate,
+} from "./presets";
 import type { ActiveTextAnimation } from "./timing";
 import type { TextLook } from "./types";
 
@@ -46,8 +51,9 @@ function getSample({ key }: { key: string }): Sample {
 		key.slice(0, key.indexOf(":")),
 		key.slice(key.indexOf(":") + 1),
 	];
-	if (kind === "template") {
-		const template = getTextTemplate(type);
+	if (kind === "template" || kind === "caption") {
+		const template =
+			kind === "caption" ? getCaptionStyle(type) : getTextTemplate(type);
 		if (!template) throw new Error(`Unknown text template '${type}'`);
 		const { in: entrance, out: exit, loop, look } = template;
 		const accent = look.accent ?? "#ffe135";
@@ -131,7 +137,7 @@ export const getTextPreviewKey = ({
 	kind,
 	type,
 }: {
-	kind: "template" | "effect" | TextAnimationSide;
+	kind: "template" | "caption" | "effect" | TextAnimationSide;
 	type: string;
 }): string => `${kind}:${type}`;
 

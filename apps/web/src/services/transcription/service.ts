@@ -1,185 +1,144 @@
+import {
+	MAX_PIECE_PAUSE_SECONDS,
+	MAX_PIECE_SECONDS,
+} from "@/transcription/audio";
+import { packPhrases, splitIntoPhrases } from "@/transcription/audio-pieces";
+import { TRANSCRIPTION_MODELS } from "@/transcription/models";
 import type {
 	TranscriptionLanguage,
-	TranscriptionResult,
-	TranscriptionProgress,
 	TranscriptionModelId,
+	TranscriptionProgress,
+	TranscriptionResult,
 } from "@/transcription/types";
-import {
-	DEFAULT_TRANSCRIPTION_MODEL,
-	TRANSCRIPTION_MODELS,
-} from "@/transcription/models";
 import type { WorkerMessage, WorkerResponse } from "./worker";
 
 type ProgressCallback = (progress: TranscriptionProgress) => void;
 
+/** Runs a speech model on this device, one job at a time. */
 class TranscriptionService {
 	private worker: Worker | null = null;
-	private currentModelId: TranscriptionModelId | null = null;
-	private isInitialized = false;
-	private isInitializing = false;
+	private loadedModel: TranscriptionModelId | null = null;
 
 	async transcribe({
-		audioData,
-		language = "auto",
-		modelId = DEFAULT_TRANSCRIPTION_MODEL,
-		onProgress,
-	}: {
-		audioData: Float32Array;
-		language?: TranscriptionLanguage;
-		modelId?: TranscriptionModelId;
-		onProgress?: ProgressCallback;
-	}): Promise<TranscriptionResult> {
-		await this.ensureWorker({ modelId, onProgress });
-
-		return new Promise((resolve, reject) => {
-			if (!this.worker) {
-				reject(new Error("Worker not initialized"));
-				return;
-			}
-
-			const handleMessage = (event: MessageEvent<WorkerResponse>) => {
-				const response = event.data;
-
-				switch (response.type) {
-					case "transcribe-progress":
-						onProgress?.({
-							status: "transcribing",
-							progress: response.progress,
-							message: "Transcribing audio...",
-						});
-						break;
-
-					case "transcribe-complete":
-						this.worker?.removeEventListener("message", handleMessage);
-						resolve({
-							text: response.text,
-							segments: response.segments,
-							language,
-						});
-						break;
-
-					case "transcribe-error":
-						this.worker?.removeEventListener("message", handleMessage);
-						reject(new Error(response.error));
-						break;
-
-					case "cancelled":
-						this.worker?.removeEventListener("message", handleMessage);
-						reject(new Error("Transcription cancelled"));
-						break;
-				}
-			};
-
-			this.worker.addEventListener("message", handleMessage);
-
-			this.worker.postMessage({
-				type: "transcribe",
-				audio: audioData,
-				language,
-			} satisfies WorkerMessage);
-		});
-	}
-
-	cancel() {
-		this.worker?.postMessage({ type: "cancel" } satisfies WorkerMessage);
-	}
-
-	private async ensureWorker({
+		samples,
+		sampleRate,
+		language,
 		modelId,
 		onProgress,
+		signal,
 	}: {
+		samples: Float32Array;
+		sampleRate: number;
+		language: TranscriptionLanguage;
 		modelId: TranscriptionModelId;
 		onProgress?: ProgressCallback;
-	}): Promise<void> {
-		const needsNewModel = this.currentModelId !== modelId;
-
-		if (this.worker && this.isInitialized && !needsNewModel) {
-			return;
-		}
-
-		if (this.isInitializing && !needsNewModel) {
-			await this.waitForInit();
-			return;
-		}
-
-		this.terminate();
-		this.isInitializing = true;
-		this.isInitialized = false;
-
-		const model = TRANSCRIPTION_MODELS.find((m) => m.id === modelId);
-		if (!model) {
-			throw new Error(`Unknown model: ${modelId}`);
-		}
-
-		this.worker = new Worker(new URL("./worker.ts", import.meta.url), {
-			type: "module",
+		signal?: AbortSignal;
+	}): Promise<TranscriptionResult> {
+		const pieces = packPhrases({
+			phrases: splitIntoPhrases({ samples, sampleRate }),
+			sampleRate,
+			maxSeconds: MAX_PIECE_SECONDS,
+			maxPauseSeconds: MAX_PIECE_PAUSE_SECONDS,
 		});
+		if (pieces.length === 0) return { segments: [], language: null };
 
-		return new Promise((resolve, reject) => {
-			if (!this.worker) {
-				reject(new Error("Failed to create worker"));
-				return;
-			}
-
-			const handleMessage = (event: MessageEvent<WorkerResponse>) => {
-				const response = event.data;
-
-				switch (response.type) {
-					case "init-progress":
+		if (!this.worker || this.loadedModel !== modelId) {
+			const model = TRANSCRIPTION_MODELS.find(({ id }) => id === modelId);
+			if (!model) throw new Error(`Unknown model: ${modelId}`);
+			this.terminate();
+			this.worker = new Worker(new URL("./worker.ts", import.meta.url), {
+				type: "module",
+			});
+			await this.run({
+				message: { type: "init", modelId: model.huggingFaceId },
+				signal,
+				read: (response) => {
+					if (response.type === "init-progress")
 						onProgress?.({
 							status: "loading-model",
 							progress: response.progress,
-							message: `Loading ${model.name} model...`,
 						});
-						break;
+					return response.type === "init-complete" ? true : null;
+				},
+			});
+			this.loadedModel = modelId;
+		}
 
-					case "init-complete":
-						this.worker?.removeEventListener("message", handleMessage);
-						this.isInitialized = true;
-						this.isInitializing = false;
-						this.currentModelId = modelId;
-						resolve();
-						break;
-
-					case "init-error":
-						this.worker?.removeEventListener("message", handleMessage);
-						this.isInitializing = false;
-						this.terminate();
-						reject(new Error(response.error));
-						break;
-				}
-			};
-
-			this.worker.addEventListener("message", handleMessage);
-
-			this.worker.postMessage({
-				type: "init",
-				modelId: model.huggingFaceId,
-			} satisfies WorkerMessage);
+		return this.run({
+			message: {
+				type: "transcribe",
+				audio: samples,
+				pieces,
+				sampleRate,
+				language: language === "auto" ? null : language,
+			},
+			signal,
+			read: (response) => {
+				if (response.type === "transcribe-progress")
+					onProgress?.({ status: "transcribing", progress: response.progress });
+				return response.type === "transcribe-complete"
+					? { segments: response.segments, language: response.language }
+					: null;
+			},
 		});
 	}
 
-	private waitForInit(): Promise<void> {
-		return new Promise((resolve) => {
-			const checkInit = () => {
-				if (this.isInitialized) {
-					resolve();
-				} else if (!this.isInitializing) {
-					resolve();
-				} else {
-					setTimeout(checkInit, 100);
-				}
+	/** Sends a job and waits until `read` makes something of an answer. */
+	private run<Result>({
+		message,
+		read,
+		signal,
+	}: {
+		message: WorkerMessage;
+		read: (response: WorkerResponse) => Result | null;
+		signal?: AbortSignal;
+	}): Promise<Result> {
+		return new Promise((resolve, reject) => {
+			const { worker } = this;
+			if (!worker) {
+				reject(new Error("The speech model isn't running"));
+				return;
+			}
+			const stop = () => {
+				worker.removeEventListener("message", handleMessage);
+				worker.removeEventListener("error", handleError);
+				signal?.removeEventListener("abort", handleAbort);
 			};
-			checkInit();
+			// Once the model is busy, only ending its thread stops it.
+			const fail = (error: Error) => {
+				stop();
+				this.terminate();
+				reject(error);
+			};
+			const handleAbort = () =>
+				fail(new DOMException("Cancelled", "AbortError"));
+			const handleError = () =>
+				fail(new Error("The speech model stopped. Try a smaller one."));
+			const handleMessage = ({ data }: MessageEvent<WorkerResponse>) => {
+				if (data.type === "init-error" || data.type === "transcribe-error") {
+					fail(new Error(data.error));
+					return;
+				}
+				const result = read(data);
+				if (result === null) return;
+				stop();
+				resolve(result);
+			};
+			if (signal?.aborted) {
+				handleAbort();
+				return;
+			}
+			worker.addEventListener("message", handleMessage);
+			worker.addEventListener("error", handleError);
+			signal?.addEventListener("abort", handleAbort);
+			worker.postMessage(message);
 		});
 	}
 
-	terminate() {
+	private terminate() {
 		this.worker?.terminate();
 		this.worker = null;
-		this.isInitialized = false;
-		this.isInitializing = false;
-		this.currentModelId = null;
+		this.loadedModel = null;
 	}
 }
 

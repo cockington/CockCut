@@ -298,6 +298,7 @@ export const TEXT_TEMPLATES: Record<
 				fill: "#ffffff",
 				shadows: [shadow("rgba(0,0,0,0.75)", 0, 0.03, 0.12)],
 				accent: "#ff4f7a",
+				mark: "#ffe135",
 			},
 			loop: "word-underline",
 		},

@@ -10,6 +10,7 @@ import {
 	resolveTextLayout,
 	type TextLayoutParams,
 } from "@/text/primitives";
+import { getWordStarts } from "@/subtitles/words";
 import type { LineLook, TextLook } from "./types";
 
 export interface Rect {
@@ -131,14 +132,15 @@ export function layoutStyledText({
 			: splitGraphemes({ text: lineText });
 		let before = "";
 		let x = 0;
-		let isInWord = false;
+		const wordStarts = getWordStarts({ text: lineText });
 		for (const part of parts) {
+			const startsWord = wordStarts.has(before.length);
 			before += part;
 			// Measured from the start of the line, which keeps the kerning.
 			const end = ctx.measureText(before).width;
 			const isSpace = part.trim() === "";
 			if (!isSpace && part !== "") {
-				if (!isInWord) wordCount += 1;
+				if (startsWord) wordCount += 1;
 				glyphs.push({
 					text: part,
 					left: left + x,
@@ -147,7 +149,6 @@ export function layoutStyledText({
 					word: wordCount - 1,
 				});
 			}
-			isInWord = !isSpace;
 			x = end;
 		}
 		return {

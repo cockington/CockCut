@@ -1,3 +1,4 @@
+import type { CaptionData } from "@/subtitles/captions";
 import type { Grade } from "@/color/types";
 import type { ElementAnimations } from "@/animation/types";
 import type { ClipAnimation } from "@/clip-animations/types";
@@ -146,6 +147,7 @@ export interface ImageElement extends BaseTimelineElement {
 
 export interface TextElement extends BaseTimelineElement {
 	type: "text";
+	caption?: CaptionData;
 	hidden?: boolean;
 	effects?: Effect[];
 	look?: TextLook;

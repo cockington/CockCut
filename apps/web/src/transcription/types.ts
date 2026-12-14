@@ -1,3 +1,4 @@
+import type { TimedWord, WordTime } from "@/subtitles/words";
 import type { LanguageCode } from "./languages";
 
 export type TranscriptionLanguage = LanguageCode | "auto";
@@ -6,37 +7,33 @@ export interface TranscriptionSegment {
 	text: string;
 	start: number;
 	end: number;
+	/** When each word is said, if the model knows. */
+	words?: TimedWord[];
 }
 
 export interface TranscriptionResult {
-	text: string;
 	segments: TranscriptionSegment[];
-	language: string;
+	/** What was heard, if the model told. */
+	language: string | null;
 }
 
-export type TranscriptionStatus =
-	| "idle"
-	| "loading-model"
-	| "transcribing"
-	| "complete"
-	| "error";
-
 export interface TranscriptionProgress {
-	status: TranscriptionStatus;
+	status: "loading-model" | "transcribing";
+	/** In percent. */
 	progress: number;
-	message?: string;
 }
 
 export type TranscriptionModelId =
-	| "whisper-tiny"
+	| "whisper-base"
 	| "whisper-small"
-	| "whisper-medium"
 	| "whisper-large-v3-turbo";
 
 export interface TranscriptionModel {
 	id: TranscriptionModelId;
 	name: string;
 	huggingFaceId: string;
+	/** What has to be downloaded the first time. */
+	megabytes: number;
 	description: string;
 }
 
@@ -44,4 +41,6 @@ export interface CaptionChunk {
 	text: string;
 	startTime: number;
 	duration: number;
+	/** In seconds from the start of the caption, one for each word. */
+	words?: WordTime[];
 }

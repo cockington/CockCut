@@ -4,6 +4,7 @@ import type { ActiveLook, EffectPass } from "@/effects/types";
 import type { BlendMode, Transform } from "@/rendering";
 import { drawMeasuredTextLayout, drawTextBackground } from "@/text/primitives";
 import type { MeasuredTextElement } from "@/text/measure-element";
+import { getWordShares } from "@/subtitles/captions";
 import { drawStyledText } from "@/text-styles/draw";
 import type { ActiveTextAnimation } from "@/text-styles/timing";
 
@@ -72,6 +73,8 @@ export function renderTextToContext({
 				height: node.params.canvasHeight,
 			},
 			drawBackground: () => drawTextBackground(background),
+			wordTimes: getWordShares({ element: node.params }),
+			marks: node.params.caption?.marks,
 		});
 	} else {
 		drawMeasuredTextLayout({

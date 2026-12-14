@@ -50,6 +50,8 @@ export interface Piece {
 	start: number;
 	end: number;
 	text: string;
+	/** How far the middle of the whole text is, in font sizes. */
+	toMiddle: { x: number; y: number };
 }
 
 export interface Clock {
@@ -181,13 +183,16 @@ export function buildPiece({
 	start,
 	end,
 	text,
-}: Pick<Piece, "index" | "count" | "start" | "end" | "text">): Piece {
+	toMiddle = { x: 0, y: 0 },
+}: Pick<Piece, "index" | "count" | "start" | "end" | "text"> &
+	Partial<Pick<Piece, "toMiddle">>): Piece {
 	return {
 		index,
 		count,
 		start,
 		end,
 		text,
+		toMiddle,
 		random: (key = 0) => random(index, key, 3),
 		randomSigned: (key = 0) => randomSigned(index, key, 5),
 	};

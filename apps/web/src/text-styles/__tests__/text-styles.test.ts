@@ -49,7 +49,7 @@ describe("text animation catalog", () => {
 	test("has every animation once per side", () => {
 		expect(TEXT_ANIMATIONS.in).toHaveLength(182);
 		expect(TEXT_ANIMATIONS.out).toHaveLength(100);
-		expect(TEXT_ANIMATIONS.loop).toHaveLength(91);
+		expect(TEXT_ANIMATIONS.loop).toHaveLength(105);
 		for (const list of Object.values(TEXT_ANIMATIONS)) {
 			expect(new Set(list.map(({ type }) => type)).size).toBe(list.length);
 			expect(new Set(list.map(({ name }) => name)).size).toBe(list.length);
