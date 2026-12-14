@@ -106,6 +106,18 @@ Export as WebM with a transparent background to use the result elsewhere. The mo
 
 It is in `apps/web/src/cutout` and `apps/web/src/services/cutout`.
 
+## Export
+
+Export opens a window with everything about the file, and remembers the choices:
+
+- **Video**: MP4 (H.264, H.265, AV1), MOV (H.264, H.265) or WebM (VP9, AV1), from 480p to 4K and from 24 to 60 fps. The scene is drawn at the size you choose, so text and shapes are sharp in 4K even if the project is smaller. Quality has four steps or a bitrate of your own.
+- **GIF**: up to 720p and 25 fps, with its own colours for each frame. Transparent projects can stay transparent.
+- **Sound only**: M4A, WAV or OGG.
+- **Part of the video**: drag the ends, or use the playhead or the selected clips.
+- **Cover**: any frame or a picture of yours. It is saved with the project, shown in the project list, put inside MP4 and MOV files, and can be downloaded as a JPG or used as the first frame.
+
+Transparency is kept in WebM with VP9 and in GIFs; elsewhere it turns black. Which codecs can be written depends on the browser and the graphics card, and the ones that can't are greyed out. The code is in `apps/web/src/export`.
+
 ## Why?
 
 - **Privacy**: Your videos stay on your device

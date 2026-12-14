@@ -12,15 +12,10 @@ import { storageService } from "@/services/storage/service";
 import { toast } from "sonner";
 import { generateUUID } from "@/utils/id";
 import { UpdateProjectSettingsCommand } from "@/commands/project";
-import {
-	DEFAULT_BACKGROUND_COLOR,
-	getOpaqueBackground,
-} from "@/background/color";
+import { DEFAULT_BACKGROUND_COLOR } from "@/background/color";
 import { DEFAULT_CANVAS_SIZE } from "@/canvas/sizes";
 import { DEFAULT_FPS } from "@/fps/defaults";
 import { buildDefaultScene, getProjectDurationFromScenes } from "@/timeline/scenes";
-import { buildScene } from "@/services/renderer/scene-builder";
-import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
 import {
 	CURRENT_PROJECT_VERSION,
 	migrations,
@@ -57,6 +52,7 @@ export class ProjectManager {
 	private exportState: ExportState = {
 		isExporting: false,
 		progress: 0,
+		secondsLeft: null,
 		result: null,
 	};
 	private exportCancelRequested = false;
@@ -214,13 +210,31 @@ export class ProjectManager {
 
 	async export({ options }: { options: ExportOptions }): Promise<ExportResult> {
 		this.exportCancelRequested = false;
-		this.exportState = { isExporting: true, progress: 0, result: null };
+		this.exportState = {
+			isExporting: true,
+			progress: 0,
+			secondsLeft: null,
+			result: null,
+		};
+		let start: { progress: number; time: number } | null = null;
 		this.notify();
 
 		const result = await this.editor.renderer.exportProject({
 			options,
-			onProgress: ({ progress }) => {
-				this.exportState = { ...this.exportState, progress };
+			onProgress: ({ progress, isMixing }) => {
+				const time = performance.now();
+				// The first frame also warms everything up, so it doesn't count.
+				if (!isMixing) start ??= { progress, time };
+				const done = start ? progress - start.progress : 0;
+				const elapsed = start ? (time - start.time) / 1000 : 0;
+				this.exportState = {
+					...this.exportState,
+					progress,
+					secondsLeft:
+						elapsed > 1 && done > 0
+							? (elapsed / done) * (1 - progress)
+							: null,
+				};
 				this.notify();
 			},
 			onCancel: () => this.exportCancelRequested,
@@ -229,6 +243,7 @@ export class ProjectManager {
 		this.exportState = {
 			isExporting: false,
 			progress: this.exportState.progress,
+			secondsLeft: null,
 			result,
 		};
 		this.notify();
@@ -241,7 +256,12 @@ export class ProjectManager {
 	}
 
 	clearExportState(): void {
-		this.exportState = { isExporting: false, progress: 0, result: null };
+		this.exportState = {
+			isExporting: false,
+			progress: 0,
+			secondsLeft: null,
+			result: null,
+		};
 		this.notify();
 	}
 
@@ -653,36 +673,10 @@ export class ProjectManager {
 	private async updateThumbnailFromTimeline(): Promise<boolean> {
 		if (!this.active) return false;
 
-		const tracks = this.editor.scenes.getActiveScene().tracks;
-		const mediaAssets = this.editor.media.getAssets();
-		const duration = this.editor.timeline.getTotalDuration();
-		const { canvasSize, background } = this.active.settings;
-
-		const scene = buildScene({
-			tracks,
-			mediaAssets,
-			duration: duration || 1,
-			canvasSize,
-			background: getOpaqueBackground({ background }),
+		const picture = await this.editor.renderer.renderCover({
+			size: this.active.settings.canvasSize,
 		});
-
-		const renderer = new CanvasRenderer({
-			width: canvasSize.width,
-			height: canvasSize.height,
-			fps: this.active.settings.fps,
-		});
-
-		const tempCanvas = document.createElement("canvas");
-		tempCanvas.width = canvasSize.width;
-		tempCanvas.height = canvasSize.height;
-
-		await renderer.renderToCanvas({
-			node: scene,
-			time: 0,
-			targetCanvas: tempCanvas,
-		});
-
-		const thumbnailDataUrl = tempCanvas.toDataURL("image/png");
+		const thumbnailDataUrl = picture.toDataURL("image/png");
 
 		await this.updateThumbnail({ thumbnail: thumbnailDataUrl });
 		return true;

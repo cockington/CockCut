@@ -113,6 +113,8 @@ export type RenderedTextureDescriptor = {
 	contentHash: string;
 	width: number;
 	height: number;
+	/** Laid out on the whole canvas, so it grows with it when exporting. */
+	isCanvasSized?: boolean;
 	draw: TextureCanvasDrawFn;
 };
 

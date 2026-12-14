@@ -26,6 +26,10 @@ export interface TProjectMetadata {
 	updatedAt: Date;
 }
 
+export type ProjectCover =
+	| { type: "frame"; time: number }
+	| { type: "image"; dataUrl: string };
+
 export interface TProjectSettings {
 	fps: FrameRate;
 	canvasSize: TCanvasSize;
@@ -33,6 +37,8 @@ export interface TProjectSettings {
 	lastCustomCanvasSize?: TCanvasSize | null;
 	originalCanvasSize?: TCanvasSize | null;
 	background: TBackground;
+	/** The picture that stands for the video. Left out: its first frame. */
+	cover?: ProjectCover;
 }
 
 export interface TTimelineViewState {

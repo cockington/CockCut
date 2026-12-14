@@ -20,6 +20,7 @@ import {
 import { gradeRenderer } from "@/color/renderer";
 import { lookEffectRenderer } from "@/effects/looks/renderer";
 import { alphaMerger, transitionRenderer } from "@/transitions/renderer";
+import { scaleSceneFrame } from "./compositor/scale-frame";
 import { wasmCompositor } from "./compositor/wasm-compositor";
 import { resolveRenderTree } from "./resolve";
 import {
@@ -38,18 +39,26 @@ export type CanvasRendererParams = {
 	width: number;
 	height: number;
 	fps: FrameRate;
+	/** Left out: the same as the scene. */
+	outputSize?: { width: number; height: number };
 };
 
 export class CanvasRenderer {
 	canvas: OffscreenCanvas;
 	context: OffscreenCanvasRenderingContext2D;
+	/** The size the scene is laid out in. */
 	width: number;
 	height: number;
+	/** The size it is drawn in. */
+	outputWidth: number;
+	outputHeight: number;
 	fps: FrameRate;
 
-	constructor({ width, height, fps }: CanvasRendererParams) {
+	constructor({ width, height, fps, outputSize }: CanvasRendererParams) {
 		this.width = width;
 		this.height = height;
+		this.outputWidth = outputSize?.width ?? width;
+		this.outputHeight = outputSize?.height ?? height;
 		this.fps = fps;
 
 		const surface = createCanvasSurface({ width, height });
@@ -59,8 +68,8 @@ export class CanvasRenderer {
 
 	getOutputCanvas(): HTMLCanvasElement {
 		wasmCompositor.ensureInitialized({
-			width: this.width,
-			height: this.height,
+			width: this.outputWidth,
+			height: this.outputHeight,
 		});
 		return wasmCompositor.getCanvas();
 	}
@@ -73,6 +82,8 @@ export class CanvasRenderer {
 	setSize({ width, height }: { width: number; height: number }) {
 		this.width = width;
 		this.height = height;
+		this.outputWidth = width;
+		this.outputHeight = height;
 
 		const surface = createCanvasSurface({ width, height });
 		this.canvas = surface.canvas;
@@ -86,11 +97,11 @@ export class CanvasRenderer {
 		});
 		const { frame, textures, transition, animations } = await measureSpanAsync({
 			name: "buildFrame",
-			fn: () => buildFrameDescriptor({ node, renderer: this, time }),
+			fn: () => this.buildFrame({ node, time }),
 		});
 		wasmCompositor.ensureInitialized({
-			width: this.width,
-			height: this.height,
+			width: this.outputWidth,
+			height: this.outputHeight,
 		});
 		measureSpanSync({
 			name: "syncTextures",
@@ -136,6 +147,27 @@ export class CanvasRenderer {
 		wasmCompositor.shownBy = this;
 	}
 
+	private async buildFrame({
+		node,
+		time,
+	}: {
+		node: AnyBaseNode;
+		time: number;
+	}) {
+		const scene = await buildFrameDescriptor({ node, renderer: this, time });
+		const { width, height, outputWidth, outputHeight } = this;
+		if (outputWidth === width && outputHeight === height) return scene;
+		return scaleSceneFrame({
+			scene,
+			scale: {
+				x: outputWidth / width,
+				y: outputHeight / height,
+				width: outputWidth,
+				height: outputHeight,
+			},
+		});
+	}
+
 	private syncBlendedTexture({
 		id,
 		output,
@@ -148,8 +180,8 @@ export class CanvasRenderer {
 			kind: "rendered",
 			id,
 			contentHash: `blended:${blendedFrameCount}`,
-			width: this.width,
-			height: this.height,
+			width: this.outputWidth,
+			height: this.outputHeight,
 			draw: (ctx) => ctx.drawImage(output, 0, 0),
 		});
 	}
@@ -159,7 +191,7 @@ export class CanvasRenderer {
 	 * put back as a single picture.
 	 */
 	private applyLayers(frame: FrameDescriptor): CompositorFrameDescriptor {
-		const { width, height } = this;
+		const { outputWidth: width, outputHeight: height } = this;
 		let items: CompositorItemDescriptor[] = [];
 		for (const item of frame.items) {
 			if (item.type !== "sceneGrade" && item.type !== "sceneLook") {
@@ -187,7 +219,7 @@ export class CanvasRenderer {
 					{
 						type: "layer",
 						textureId,
-						transform: fullCanvasTransform(this),
+						transform: fullCanvasTransform({ width, height }),
 						opacity: 1,
 						blendMode: "normal",
 						effectPassGroups: [],
@@ -217,7 +249,7 @@ export class CanvasRenderer {
 		animations: FrameAnimationDescriptor[];
 		frames: FrameDescriptor[];
 	}): void {
-		const { width, height } = this;
+		const { outputWidth: width, outputHeight: height } = this;
 		for (const { side, type, progress, textureId, items } of animations) {
 			try {
 				const alone = items.map((item) =>
@@ -276,7 +308,7 @@ export class CanvasRenderer {
 		frame: FrameDescriptor;
 		transition: FrameTransitionDescriptor;
 	}): FrameDescriptor {
-		const { width, height } = this;
+		const { outputWidth: width, outputHeight: height } = this;
 		const { type, progress, from, to } = transition;
 		try {
 			const blendOver = ({ shade }: { shade: number }) => {
@@ -336,7 +368,7 @@ export class CanvasRenderer {
 				{
 					type: "layer",
 					textureId: TRANSITION_TEXTURE_ID,
-					transform: fullCanvasTransform(this),
+					transform: fullCanvasTransform({ width, height }),
 					opacity: 1,
 					blendMode: "normal",
 					effectPassGroups: [],

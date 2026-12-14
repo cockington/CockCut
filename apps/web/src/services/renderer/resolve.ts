@@ -317,8 +317,8 @@ function resolveVisualState({
 		localTime,
 	});
 	const containScale = Math.min(
-		context.renderer.width / sourceWidth,
-		context.renderer.height / sourceHeight,
+		context.renderer.outputWidth / sourceWidth,
+		context.renderer.outputHeight / sourceHeight,
 	);
 	const effectWidth = Math.round(
 		Math.abs(sourceWidth * containScale * transform.scaleX),
@@ -560,8 +560,8 @@ function resolveTextNode({
 			clipTime: context.time - node.params.startTime,
 			duration: node.params.duration,
 			localTime,
-			width: context.renderer.width,
-			height: context.renderer.height,
+			width: context.renderer.outputWidth,
+			height: context.renderer.outputHeight,
 		}),
 		measuredText: measureTextElement({
 			element: node.params,
@@ -608,12 +608,12 @@ async function resolveBlurBackgroundNode({
 		passes: buildGaussianBlurPasses({
 			sigmaX: intensityToSigma({
 				intensity: node.params.blurIntensity,
-				resolution: context.renderer.width,
+				resolution: context.renderer.outputWidth,
 				reference: 1920,
 			}),
 			sigmaY: intensityToSigma({
 				intensity: node.params.blurIntensity,
-				resolution: context.renderer.height,
+				resolution: context.renderer.outputHeight,
 				reference: 1080,
 			}),
 		}),
@@ -689,8 +689,8 @@ function resolveEffectLayerNode({
 	const passes = resolveEffectPasses({
 		definition,
 		effectParams: node.params.effectParams,
-		width: context.renderer.width,
-		height: context.renderer.height,
+		width: context.renderer.outputWidth,
+		height: context.renderer.outputHeight,
 	});
 	if (passes.length === 0) {
 		return null;

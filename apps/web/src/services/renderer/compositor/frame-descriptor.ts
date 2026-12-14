@@ -251,6 +251,7 @@ async function collectNode({
 			contentHash: `color:${node.params.color}:${width}x${height}`,
 			width,
 			height,
+			isCanvasSized: true,
 			draw: (ctx) => {
 				if (/gradient\(/i.test(node.params.color)) {
 					drawCssBackground({ ctx, width, height, css: node.params.color });
@@ -319,6 +320,7 @@ async function collectNode({
 			contentHash,
 			width,
 			height,
+			isCanvasSized: true,
 			draw: (ctx) => {
 				const coverScale = Math.max(
 					width / backdropSource.width,
@@ -597,23 +599,22 @@ function collectTextNode({
 		contentHash,
 		width,
 		height,
+		isCanvasSized: true,
 		draw: (ctx) => {
 			if (!looks.length) {
 				renderTextToContext({ node, ctx });
 				return;
 			}
-			const plain = createCanvasSurface({ width, height });
+			const size = { width: renderer.outputWidth, height: renderer.outputHeight };
+			const plain = createCanvasSurface(size);
+			plain.context.scale(size.width / width, size.height / height);
 			renderTextToContext({ node, ctx: plain.context });
 			ctx.drawImage(
-				applyLooks({
-					source: plain.canvas,
-					looks,
-					hasAlpha: true,
-					width,
-					height,
-				}),
+				applyLooks({ source: plain.canvas, looks, hasAlpha: true, ...size }),
 				0,
 				0,
+				width,
+				height,
 			);
 		},
 	});
@@ -668,8 +669,10 @@ function getLookSize({
 	const zoom = Math.max(Math.abs(scaleX), Math.abs(scaleY), 1 / 16);
 	const steppedZoom = 2 ** (Math.ceil(Math.log2(zoom) * 2 - 1e-6) / 2);
 	const scale = Math.min(
-		Math.min(renderer.width / sourceWidth, renderer.height / sourceHeight) *
-			steppedZoom,
+		Math.min(
+			renderer.outputWidth / sourceWidth,
+			renderer.outputHeight / sourceHeight,
+		) * steppedZoom,
 		MAX_LOOK_SIZE / Math.max(sourceWidth, sourceHeight),
 	);
 	return {
@@ -764,12 +767,18 @@ function buildMaskArtifacts({
 	const maskTextureId = `${path}:mask`;
 	const { width: canvasWidth, height: canvasHeight } = renderer;
 	const maskContentHash = `mask:${mask.type}:${JSON.stringify(mask.params)}:${transformHash(transform)}:${canvasWidth}x${canvasHeight}:body=${body.kind}:fastPath=${usesOpaqueFastPath}`;
+	const outputScale = renderer.outputWidth / canvasWidth;
+	const createElementSurface = () => {
+		const surface = createCanvasSurface({
+			width: Math.max(1, Math.round(transform.width * outputScale)),
+			height: Math.max(1, Math.round(transform.height * outputScale)),
+		});
+		surface.context.scale(outputScale, outputScale);
+		return surface;
+	};
 	const drawMask: TextureCanvasDrawFn = (ctx) => {
 		const { canvas: elementMaskCanvas, context: elementMaskCtx } =
-			createCanvasSurface({
-				width: Math.round(transform.width),
-				height: Math.round(transform.height),
-			});
+			createElementSurface();
 
 		switch (body.kind) {
 			case "fillPath": {
@@ -819,6 +828,7 @@ function buildMaskArtifacts({
 		contentHash: maskContentHash,
 		width: canvasWidth,
 		height: canvasHeight,
+		isCanvasSized: true,
 		draw: drawMask,
 	});
 
@@ -829,10 +839,8 @@ function buildMaskArtifacts({
 		const strokeTextureId = `${path}:mask-stroke`;
 		const strokeContentHash = `stroke:${mask.type}:${JSON.stringify(mask.params)}:${transformHash(transform)}:${canvasWidth}x${canvasHeight}:stroke=${stroke.kind}`;
 		const drawStroke: TextureCanvasDrawFn = (ctx) => {
-			const { canvas: strokeCanvas, context: strokeCtx } = createCanvasSurface({
-				width: Math.round(transform.width),
-				height: Math.round(transform.height),
-			});
+			const { canvas: strokeCanvas, context: strokeCtx } =
+				createElementSurface();
 
 			switch (stroke.kind) {
 				case "renderStroke":
@@ -864,6 +872,7 @@ function buildMaskArtifacts({
 			contentHash: strokeContentHash,
 			width: canvasWidth,
 			height: canvasHeight,
+			isCanvasSized: true,
 			draw: drawStroke,
 		});
 		strokeLayer = {
