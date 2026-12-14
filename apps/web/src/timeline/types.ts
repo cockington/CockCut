@@ -5,6 +5,7 @@ import type { SoundSettings } from "@/audio/types";
 import type { ClipAnimation } from "@/clip-animations/types";
 import type { TextLook } from "@/text-styles/types";
 import type { Effect } from "@/effects/types";
+import type { Cutout } from "@/cutout/types";
 import type { Mask } from "@/masks/types";
 import type { ParamValues } from "@/params";
 import type { SpeedCurve } from "@/retime/curve";
@@ -153,6 +154,7 @@ export interface VideoElement extends BaseTimelineElement {
 	effects?: Effect[];
 	masks?: Mask[];
 	grade?: Grade;
+	cutout?: Cutout;
 	transitionIn?: ElementTransition;
 	animationIn?: ClipAnimation;
 	animationOut?: ClipAnimation;
@@ -165,6 +167,7 @@ export interface ImageElement extends BaseTimelineElement {
 	effects?: Effect[];
 	masks?: Mask[];
 	grade?: Grade;
+	cutout?: Cutout;
 	transitionIn?: ElementTransition;
 	animationIn?: ClipAnimation;
 	animationOut?: ClipAnimation;

@@ -92,6 +92,20 @@ The Sounds tab has 26 tracks and 120 sound effects that the app makes itself, a 
 
 It is in `apps/web/src/audio`, `apps/web/src/sounds` and `apps/web/src/narration`.
 
+## Cutout
+
+Select a video or photo and open the Cutout tab on the right.
+
+- **Remove background**: one model for people, fast enough for video, and one for anything, such as animals and things, which takes about two seconds per picture on a good graphics card.
+- **Green screen**: finds the color by itself, or pick it on the preview.
+- **Brush**: keep or erase parts by hand. On videos the strokes stay in place, they don't follow what moves.
+- **Edges**: shrink, grow, feather, or keep the background instead.
+- **Outline**: 14 styles, from solid and dashed to neon, sticker and torn paper.
+
+Export as WebM with a transparent background to use the result elsewhere. The models run in the browser and are downloaded the first time: [MODNet](https://huggingface.co/Xenova/modnet) (Apache-2.0, 26 MB) and [BiRefNet lite](https://huggingface.co/studioludens/birefnet-lite-512) (MIT, 98 MB).
+
+It is in `apps/web/src/cutout` and `apps/web/src/services/cutout`.
+
 ## Why?
 
 - **Privacy**: Your videos stay on your device

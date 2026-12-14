@@ -2,6 +2,7 @@ import { BaseNode } from "./base-node";
 import type { ActiveClipAnimation, ClipAnimation } from "@/clip-animations";
 import type { Grade } from "@/color/types";
 import type { ActiveLook, Effect, EffectPass } from "@/effects/types";
+import type { Cutout } from "@/cutout/types";
 import type { Mask } from "@/masks/types";
 import type { BlendMode, Transform } from "@/rendering";
 import type { RetimeConfig, VisualElement } from "@/timeline";
@@ -15,6 +16,19 @@ export interface ClipPlacement {
 	decoderLane: number;
 	before: number;
 	after: number;
+}
+
+/** How to cut a clip out, with the file of its matte if it has one. */
+export interface CutoutParams {
+	settings: Cutout;
+	matte: {
+		id: string;
+		file: File;
+		url: string;
+		/** The part of the source it covers, in seconds. */
+		start: number;
+		end: number;
+	} | null;
 }
 
 export interface VisualNodeParams {
@@ -31,6 +45,7 @@ export interface VisualNodeParams {
 	effects?: Effect[];
 	masks?: Mask[];
 	grade?: Grade;
+	cutout?: CutoutParams;
 	animationIn?: ClipAnimation;
 	animationOut?: ClipAnimation;
 }
@@ -52,6 +67,8 @@ export interface ResolvedVisualSourceNodeState extends ResolvedVisualNodeState {
 	sourceHeight: number;
 	/** Timestamp of a decoded video frame. The decoder reuses its canvases, so `source` alone doesn't identify the picture. */
 	sourceTimestamp?: number;
+	/** What the cutout keeps of this picture; its `time` works the same way. */
+	matte?: { source: CanvasImageSource; timestamp?: number } | null;
 }
 
 export abstract class VisualNode<

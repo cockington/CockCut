@@ -1,8 +1,15 @@
-import type { SceneTracks, TimelineTrack, VideoTrack } from "@/timeline";
+import { getUsableMatte, hasCutout } from "@/cutout/settings";
+import type {
+	ImageElement,
+	SceneTracks,
+	TimelineTrack,
+	VideoElement,
+	VideoTrack,
+} from "@/timeline";
 import { getVideoTracks } from "@/timeline/video-tracks";
 import type { MediaAsset } from "@/media/types";
 import { RootNode } from "./nodes/root-node";
-import type { ClipPlacement } from "./nodes/visual-node";
+import type { ClipPlacement, CutoutParams } from "./nodes/visual-node";
 import { VideoNode } from "./nodes/video-node";
 import { ImageNode } from "./nodes/image-node";
 import { TextNode } from "./nodes/text-node";
@@ -25,6 +32,8 @@ import {
 	readBlendModeFromParams,
 	readOpacityFromParams,
 } from "@/rendering";
+
+import { TICKS_PER_SECOND } from "@/wasm";
 
 const PREVIEW_MAX_IMAGE_SIZE = 2048;
 
@@ -69,6 +78,31 @@ function buildClipPlacements({
 		if (incoming) incoming.before = time - startTime;
 	}
 	return placements;
+}
+
+function buildCutout({
+	element: { cutout, mediaId },
+	mediaMap,
+}: {
+	element: VideoElement | ImageElement;
+	mediaMap: Map<string, MediaAsset>;
+}): CutoutParams | undefined {
+	if (!hasCutout(cutout)) return undefined;
+	const matte = getUsableMatte({ cutout, mediaId });
+	const asset = mediaMap.get(matte?.assetId ?? "");
+	return {
+		settings: cutout,
+		matte:
+			matte && asset?.url
+				? {
+						id: asset.id,
+						file: asset.file,
+						url: asset.url,
+						start: matte.start / TICKS_PER_SECOND,
+						end: matte.end / TICKS_PER_SECOND,
+					}
+				: null,
+	};
 }
 
 function buildTrackNodes({
@@ -128,6 +162,7 @@ function buildTrackNodes({
 							effects: element.effects ?? [],
 							masks: element.masks ?? [],
 							grade: element.grade,
+							cutout: buildCutout({ element, mediaMap }),
 							animationIn: element.animationIn,
 							animationOut: element.animationOut,
 						}),
@@ -149,6 +184,7 @@ function buildTrackNodes({
 							effects: element.effects ?? [],
 							masks: element.masks ?? [],
 							grade: element.grade,
+							cutout: buildCutout({ element, mediaMap }),
 							animationIn: element.animationIn,
 							animationOut: element.animationOut,
 							...(isPreview && {

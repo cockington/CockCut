@@ -5,6 +5,7 @@ import { storageService } from "@/services/storage/service";
 import { generateUUID } from "@/utils/id";
 import { videoCache } from "@/services/video-cache/service";
 import { waveformCache } from "@/services/waveform-cache/service";
+import { findUnusedMattes } from "@/cutout/matte-files";
 import { BatchCommand, RemoveMediaAssetCommand } from "@/commands";
 
 export class MediaManager {
@@ -92,7 +93,18 @@ export class MediaManager {
 			const mediaAssets = await storageService.loadAllMediaAssets({
 				projectId,
 			});
-			this.assets = mediaAssets;
+			const unused = new Set(
+				findUnusedMattes({
+					assets: mediaAssets,
+					scenes: this.editor.scenes.getScenes(),
+				}),
+			);
+			this.assets = mediaAssets.filter(({ id }) => !unused.has(id));
+			for (const id of unused) {
+				storageService
+					.deleteMediaAsset({ projectId, id })
+					.catch((error) => console.warn("Tidying up failed:", error));
+			}
 			this.notify();
 		} catch (error) {
 			console.error("Failed to load media assets:", error);

@@ -15,6 +15,7 @@ import {
 	resolveEffectPasses,
 } from "@/effects";
 import type { ActiveLook, Effect, EffectPass } from "@/effects/types";
+import { getMatteTime } from "@/cutout/settings";
 import { frameRateToFloat } from "@/fps/utils";
 import { getEffectiveRateAt, getSourceTimeAtClipTime } from "@/retime";
 import {
@@ -348,6 +349,34 @@ function resolveVisualState({
 	};
 }
 
+/** The matte that goes with a picture. Without one the clip is shown whole. */
+async function resolveMatte({
+	params: { cutout, placement },
+	seconds,
+}: {
+	params: VisualNodeParams;
+	/** When the picture is in its own file; left out for photos. */
+	seconds?: number;
+}): Promise<ResolvedVisualSourceNodeState["matte"]> {
+	const matte = cutout?.matte;
+	if (!matte) return null;
+	try {
+		if (seconds === undefined) {
+			return { source: (await loadImageSource({ url: matte.url })).source };
+		}
+		const frame = await videoCache.getFrameAt({
+			mediaId: matte.id,
+			file: matte.file,
+			time: getMatteTime({ ...matte, seconds }),
+			lane: placement?.decoderLane,
+		});
+		return frame && { source: frame.canvas, timestamp: frame.timestamp };
+	} catch (error) {
+		console.warn("The cutout could not be read:", error);
+		return null;
+	}
+}
+
 async function resolveVideoNode({
 	node,
 	context,
@@ -387,6 +416,10 @@ async function resolveVideoNode({
 		sourceWidth: frame.canvas.width,
 		sourceHeight: frame.canvas.height,
 		sourceTimestamp: frame.timestamp,
+		matte: await resolveMatte({
+			params: node.params,
+			seconds: frame.timestamp,
+		}),
 	};
 }
 
@@ -416,6 +449,7 @@ async function resolveImageNode({
 		source: source.source,
 		sourceWidth: source.width,
 		sourceHeight: source.height,
+		matte: await resolveMatte({ params: node.params }),
 	};
 }
 

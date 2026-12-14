@@ -2,6 +2,7 @@ import { drawCssBackground } from "@/gradients";
 import { hasGrade } from "@/color/grade";
 import { getGradedSize, getGradeKey, gradeRenderer } from "@/color/renderer";
 import type { Grade } from "@/color/types";
+import { cutoutRenderer, getCutoutKey } from "@/cutout/renderer";
 import { applyLooks, getLooksKey } from "@/effects/looks/renderer";
 import { getMaskDefinition } from "@/masks";
 import { incrementCounter } from "@/diagnostics/render-perf";
@@ -41,6 +42,7 @@ const MAX_LOOK_SIZE = 4096;
 /** How often the grain of a graded picture changes. */
 const GRAIN_FPS = 24;
 let hasWarnedAboutGrades = false;
+let hasWarnedAboutCutouts = false;
 
 export async function buildFrameDescriptor({
 	node,
@@ -427,59 +429,77 @@ async function collectVisualSourceNode({
 		node instanceof VideoNode || node instanceof ImageNode
 			? node.params.grade
 			: undefined;
+	const cutout =
+		node instanceof VideoNode || node instanceof ImageNode
+			? node.params.cutout
+			: undefined;
 	const { looks } = node.resolved;
-	if (looks.length > 0) {
+	if (looks.length > 0 || hasGrade(grade) || cutout) {
 		const seed = getGrainSeed({ time });
-		const size = getLookSize({
-			renderer,
-			resolved: node.resolved,
-			sourceWidth,
-			sourceHeight,
+		const pictureSize = getGradedSize({
+			width: sourceWidth,
+			height: sourceHeight,
 		});
-		const gradeKey = hasGrade(grade) ? getGradeKey({ grade, seed }) : "";
+		const size =
+			looks.length > 0
+				? getLookSize({
+						renderer,
+						resolved: node.resolved,
+						sourceWidth,
+						sourceHeight,
+					})
+				: pictureSize;
+		const matte =
+			(node.resolved as ResolvedVisualSourceNodeState).matte ?? null;
+		const contentHash = [
+			looks.length > 0 ? `looks:${getLooksKey({ looks })}` : "",
+			hasGrade(grade) ? getGradeKey({ grade, seed }) : "",
+			cutout
+				? `${getCutoutKey(cutout.settings)}:${matte ? `${identityKey(matte.source)}:${matte.timestamp ?? ""}` : ""}`
+				: "",
+			`${identityKey(source)}:${sourceTimestamp ?? ""}`,
+		].join(":");
 		textures.set(textureId, {
 			kind: "rendered",
 			id: textureId,
-			contentHash: `looks:${getLooksKey({ looks })}:${gradeKey}:${identityKey(source)}:${sourceTimestamp ?? ""}`,
+			contentHash,
 			...size,
-			draw: (ctx) =>
-				ctx.drawImage(
-					applyLooks({
-						source: hasGrade(grade)
-							? gradePicture({
-									source,
-									width: sourceWidth,
-									height: sourceHeight,
-									grade,
-									seed,
-								})
-							: source,
+			draw: (ctx) => {
+				let picture = source;
+				if (cutout) {
+					picture = cutPicture({
+						source: picture,
+						...pictureSize,
+						cutout: cutout.settings,
+						matte: matte?.source ?? null,
+					});
+				}
+				if (hasGrade(grade)) {
+					picture = gradePicture({
+						source: picture,
+						...pictureSize,
+						grade,
+						seed,
+					});
+				}
+				const outline = cutout?.settings.outline;
+				if (outline) {
+					picture = outlinePicture({
+						source: picture,
+						...pictureSize,
+						outline,
+					});
+				}
+				if (looks.length > 0) {
+					picture = applyLooks({
+						source: picture,
 						looks,
-						hasAlpha: !(node instanceof VideoNode),
+						hasAlpha: !(node instanceof VideoNode) || cutout !== undefined,
 						...size,
-					}),
-					0,
-					0,
-					size.width,
-					size.height,
-				),
-		});
-	} else if (hasGrade(grade)) {
-		const seed = getGrainSeed({ time });
-		const size = getGradedSize({ width: sourceWidth, height: sourceHeight });
-		textures.set(textureId, {
-			kind: "rendered",
-			id: textureId,
-			contentHash: `${getGradeKey({ grade, seed })}:${identityKey(source)}:${sourceTimestamp ?? ""}`,
-			...size,
-			draw: (ctx) =>
-				ctx.drawImage(
-					gradePicture({ source, ...size, grade, seed }),
-					0,
-					0,
-					size.width,
-					size.height,
-				),
+					});
+				}
+				ctx.drawImage(picture, 0, 0, size.width, size.height);
+			},
 		});
 	} else {
 		textures.set(textureId, {
@@ -927,6 +947,36 @@ function gradePicture({
 		}
 		return source;
 	}
+}
+
+function cutPicture({
+	source,
+	...options
+}: Parameters<typeof cutoutRenderer.cut>[0]): CanvasImageSource {
+	try {
+		return cutoutRenderer.cut({ source, ...options });
+	} catch (error) {
+		warnAboutCutout(error);
+		return source;
+	}
+}
+
+function outlinePicture({
+	source,
+	...options
+}: Parameters<typeof cutoutRenderer.outline>[0]): CanvasImageSource {
+	try {
+		return cutoutRenderer.outline({ source, ...options });
+	} catch (error) {
+		warnAboutCutout(error);
+		return source;
+	}
+}
+
+function warnAboutCutout(error: unknown) {
+	if (hasWarnedAboutCutouts) return;
+	hasWarnedAboutCutouts = true;
+	console.warn("The cutout could not be drawn:", error);
 }
 
 // Stable identity key for CanvasImageSource. Using a WeakMap → counter keeps

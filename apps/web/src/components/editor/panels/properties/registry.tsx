@@ -23,9 +23,11 @@ import {
 	DashboardSpeed02Icon,
 	Motion01Icon,
 	PaintBoardIcon,
+	Scissor01Icon,
 	SlidersHorizontalIcon,
 } from "@hugeicons/core-free-icons";
 import { SoundTab } from "@/audio/components/sound-tab";
+import { CUTOUT_TAB_ID, CutoutTab } from "@/cutout/components/cutout-tab";
 import { AdjustTab } from "@/color/components/adjust-tab";
 import { GRADE_LAYER_TYPE } from "@/color/grade";
 import { ADJUST_TAB_ID } from "@/color/targets";
@@ -161,6 +163,21 @@ function buildMasksTab({
 		label: "Masks",
 		icon: <OcShapesIcon size={16} />,
 		content: ({ trackId }) => <MasksTab element={element} trackId={trackId} />,
+	};
+}
+
+function buildCutoutTab({
+	element,
+}: {
+	element: VideoElement | ImageElement;
+}): PropertiesTabDef {
+	return {
+		id: CUTOUT_TAB_ID,
+		label: "Cutout",
+		icon: <HugeiconsIcon icon={Scissor01Icon} size={16} />,
+		content: ({ trackId }) => (
+			<CutoutTab key={element.id} element={element} trackId={trackId} />
+		),
 	};
 }
 
@@ -301,6 +318,7 @@ function getVideoConfig({
 			...(showAudioTab ? [buildAudioTab({ element })] : []),
 			buildSpeedTab({ element }),
 			buildAdjustTab({ element }),
+			buildCutoutTab({ element }),
 			buildBlendingTab({ element }),
 			buildMasksTab({ element }),
 			buildClipEffectsTab({ element }),
@@ -318,6 +336,7 @@ function getImageConfig({
 		tabs: [
 			buildTransformTab({ element }),
 			buildAdjustTab({ element }),
+			buildCutoutTab({ element }),
 			buildBlendingTab({ element }),
 			buildMasksTab({ element }),
 			buildClipEffectsTab({ element }),
