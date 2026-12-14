@@ -1,3 +1,4 @@
+import { cropCutout } from "@/crop/geometry";
 import { getUsableMatte, hasCutout } from "@/cutout/settings";
 import type {
 	ImageElement,
@@ -81,7 +82,7 @@ function buildClipPlacements({
 }
 
 function buildCutout({
-	element: { cutout, mediaId },
+	element: { cutout, mediaId, crop },
 	mediaMap,
 }: {
 	element: VideoElement | ImageElement;
@@ -89,9 +90,10 @@ function buildCutout({
 }): CutoutParams | undefined {
 	if (!hasCutout(cutout)) return undefined;
 	const matte = getUsableMatte({ cutout, mediaId });
+	const { width = 1, height = 1 } = mediaMap.get(mediaId) ?? {};
 	const asset = mediaMap.get(matte?.assetId ?? "");
 	return {
-		settings: cutout,
+		settings: cropCutout({ cutout, crop, width, height }),
 		matte:
 			matte && asset?.url
 				? {
@@ -162,6 +164,7 @@ function buildTrackNodes({
 							effects: element.effects ?? [],
 							masks: element.masks ?? [],
 							grade: element.grade,
+							crop: element.crop,
 							cutout: buildCutout({ element, mediaMap }),
 							animationIn: element.animationIn,
 							animationOut: element.animationOut,
@@ -184,6 +187,7 @@ function buildTrackNodes({
 							effects: element.effects ?? [],
 							masks: element.masks ?? [],
 							grade: element.grade,
+							crop: element.crop,
 							cutout: buildCutout({ element, mediaMap }),
 							animationIn: element.animationIn,
 							animationOut: element.animationOut,
@@ -299,6 +303,7 @@ function buildBlurBackgroundNodes({
 				retime: element.type === "video" ? element.retime : undefined,
 				blurIntensity,
 				grade: element.grade,
+				crop: element.crop,
 			}),
 		);
 	}

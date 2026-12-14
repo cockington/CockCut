@@ -9,6 +9,7 @@ import {
 import { AssetsPanel } from "@/components/editor/panels/assets";
 import { PropertiesPanel } from "@/components/editor/panels/properties";
 import { Timeline } from "@/timeline/components";
+import { ClipDialogs } from "@/timeline/components/clip-dialogs";
 import { PreviewPanel } from "@/preview/components";
 import { EditorHeader } from "@/components/editor/editor-header";
 import { EditorProvider } from "@/components/providers/editor-provider";
@@ -50,6 +51,7 @@ export function Editor() {
 					</div>
 					<Onboarding />
 					<MigrationDialog />
+					<ClipDialogs />
 				</div>
 			</EditorProvider>
 		</MobileGate>

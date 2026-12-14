@@ -8,6 +8,8 @@ import {
 	type ElementBounds,
 	getVisibleElementsWithBounds,
 } from "@/preview/element-bounds";
+import { cropPicture } from "@/crop/crop-picture";
+import { FULL_CROP, toWholePicture } from "@/crop/geometry";
 import type { TimelineElement } from "@/timeline";
 import { type CuttableElement, setCutout } from "../job";
 import { DEFAULT_KEY } from "../settings";
@@ -23,7 +25,7 @@ interface Point {
 	y: number;
 }
 
-/** Where on the picture itself a point of the canvas is, from 0 to 1. */
+/** Where on what is seen of a picture a point of the canvas is, from 0 to 1. */
 export function canvasToPicture({
 	point,
 	bounds: { cx, cy, width, height, rotation },
@@ -97,6 +99,7 @@ export function CutoutOverlay({
 		canvasX: bounds.cx,
 		canvasY: bounds.cy,
 	});
+	const crop = element.crop ?? FULL_CROP;
 	const scale = viewport.getDisplayScale().x;
 	const shown = {
 		width: Math.abs(bounds.width) * scale,
@@ -108,7 +111,10 @@ export function CutoutOverlay({
 		clientY: number;
 	}): Point | null => {
 		const point = viewport.screenToCanvas(event);
-		return point && canvasToPicture({ point, bounds });
+		return (
+			point &&
+			toWholePicture({ crop, point: canvasToPicture({ point, bounds }) })
+		);
 	};
 	const getStrokes = () => {
 		const stroke = strokeRef.current;
@@ -179,7 +185,8 @@ export function CutoutOverlay({
 		editor.timeline.discardPreview();
 	};
 
-	const diameter = size * Math.min(shown.width, shown.height);
+	const diameter =
+		size * Math.min(shown.width / crop.width, shown.height / crop.height);
 	return (
 		<div
 			ref={areaRef}
@@ -242,7 +249,7 @@ function Ghost({
 }) {
 	const editor = useEditor();
 	const mountRef = useRef<HTMLDivElement>(null);
-	const { mediaId } = element;
+	const { mediaId, crop } = element;
 	const time = element.type === "video" ? currentTime : 0;
 	const elementRef = useRef(element);
 	elementRef.current = element;
@@ -255,17 +262,19 @@ function Ghost({
 				const mount = mountRef.current;
 				if (!isCurrent || !picture || !mount) return;
 				const canvas = document.createElement("canvas");
-				canvas.width = picture.width;
-				canvas.height = picture.height;
+				const { width, height } = picture;
+				const cropped = cropPicture({ source: picture, width, height, crop });
+				canvas.width = cropped.width;
+				canvas.height = cropped.height;
 				canvas.className = "size-full";
-				canvas.getContext("2d")?.drawImage(picture, 0, 0);
+				canvas.getContext("2d")?.drawImage(cropped.source, 0, 0);
 				mount.replaceChildren(canvas);
 			})
 			.catch((error) => console.warn("No picture to paint on:", error));
 		return () => {
 			isCurrent = false;
 		};
-	}, [editor, mediaId, time]);
+	}, [editor, mediaId, time, crop]);
 
 	return (
 		<div

@@ -15,6 +15,7 @@ import {
 	resolveEffectPasses,
 } from "@/effects";
 import type { ActiveLook, Effect, EffectPass } from "@/effects/types";
+import { cropPicture } from "@/crop/crop-picture";
 import { getMatteTime } from "@/cutout/settings";
 import { frameRateToFloat } from "@/fps/utils";
 import { getEffectiveRateAt, getSourceTimeAtClipTime } from "@/retime";
@@ -351,7 +352,7 @@ function resolveVisualState({
 
 /** The matte that goes with a picture. Without one the clip is shown whole. */
 async function resolveMatte({
-	params: { cutout, placement },
+	params: { cutout, crop, placement },
 	seconds,
 }: {
 	params: VisualNodeParams;
@@ -362,7 +363,10 @@ async function resolveMatte({
 	if (!matte) return null;
 	try {
 		if (seconds === undefined) {
-			return { source: (await loadImageSource({ url: matte.url })).source };
+			return cropPicture({
+				...(await loadImageSource({ url: matte.url })),
+				crop,
+			});
 		}
 		const frame = await videoCache.getFrameAt({
 			mediaId: matte.id,
@@ -370,7 +374,14 @@ async function resolveMatte({
 			time: getMatteTime({ ...matte, seconds }),
 			lane: placement?.decoderLane,
 		});
-		return frame && { source: frame.canvas, timestamp: frame.timestamp };
+		if (!frame) return null;
+		const { canvas, timestamp } = frame;
+		const { width, height } = canvas;
+		return {
+			source: cropPicture({ source: canvas, width, height, crop, timestamp })
+				.source,
+			timestamp,
+		};
 	} catch (error) {
 		console.warn("The cutout could not be read:", error);
 		return null;
@@ -400,11 +411,18 @@ async function resolveVideoNode({
 		return null;
 	}
 
+	const picture = cropPicture({
+		source: frame.canvas,
+		width: frame.canvas.width,
+		height: frame.canvas.height,
+		crop: node.params.crop,
+		timestamp: frame.timestamp,
+	});
 	const visualState = resolveVisualState({
 		params: node.params,
 		context,
-		sourceWidth: frame.canvas.width,
-		sourceHeight: frame.canvas.height,
+		sourceWidth: picture.width,
+		sourceHeight: picture.height,
 	});
 	if (!visualState) {
 		return null;
@@ -412,9 +430,9 @@ async function resolveVideoNode({
 
 	return {
 		...visualState,
-		source: frame.canvas,
-		sourceWidth: frame.canvas.width,
-		sourceHeight: frame.canvas.height,
+		source: picture.source,
+		sourceWidth: picture.width,
+		sourceHeight: picture.height,
 		sourceTimestamp: frame.timestamp,
 		matte: await resolveMatte({
 			params: node.params,
@@ -430,9 +448,12 @@ async function resolveImageNode({
 	node: ImageNode;
 	context: ResolveContext;
 }): Promise<ResolvedVisualSourceNodeState | null> {
-	const source = await loadImageSource({
-		url: node.params.url,
-		maxSourceSize: node.params.maxSourceSize,
+	const source = cropPicture({
+		...(await loadImageSource({
+			url: node.params.url,
+			maxSourceSize: node.params.maxSourceSize,
+		})),
+		crop: node.params.crop,
 	});
 	const visualState = resolveVisualState({
 		params: node.params,
@@ -636,19 +657,21 @@ async function resolveBackdropSource({
 		}
 
 		return {
-			source: frame.canvas,
-			width: frame.canvas.width,
-			height: frame.canvas.height,
+			...cropPicture({
+				source: frame.canvas,
+				width: frame.canvas.width,
+				height: frame.canvas.height,
+				crop: node.params.crop,
+				timestamp: frame.timestamp,
+			}),
 			sourceTimestamp: frame.timestamp,
 		};
 	}
 
-	const source = await loadImageSource({ url: node.params.url });
-	return {
-		source: source.source,
-		width: source.width,
-		height: source.height,
-	};
+	return cropPicture({
+		...(await loadImageSource({ url: node.params.url })),
+		crop: node.params.crop,
+	});
 }
 
 function resolveEffectLayerNode({

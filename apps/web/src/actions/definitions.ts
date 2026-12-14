@@ -90,6 +90,18 @@ export const ACTIONS = {
 		description: "Paste elements at playhead",
 		category: "editing",
 	},
+	"paste-attributes": {
+		description: "Paste only effects and adjustments",
+		category: "editing",
+	},
+	"crop-selected": {
+		description: "Crop the selected clip",
+		category: "editing",
+	},
+	"freeze-frame": {
+		description: "Freeze the frame at the playhead",
+		category: "editing",
+	},
 	"toggle-snapping": {
 		description: "Toggle snapping",
 		category: "editing",
@@ -180,6 +192,7 @@ const ACTION_DEFAULT_SHORTCUTS = [
 	["delete-selected", ["backspace", "delete"]],
 	["copy-selected", ["ctrl+c"]],
 	["paste-copied", ["ctrl+v"]],
+	["paste-attributes", ["ctrl+shift+v"]],
 	["toggle-snapping", ["n"]],
 	["select-all", ["ctrl+a"]],
 	["cancel-interaction", ["escape"]],

@@ -1,4 +1,5 @@
 import type { EditorCore } from "@/core";
+import type { MediaAsset } from "@/media/types";
 import { loadImageSource } from "@/services/renderer/nodes/image-node";
 import { getClipSourceTicks } from "@/services/renderer/resolve";
 import { createCanvasSurface } from "@/services/renderer/canvas-utils";
@@ -8,35 +9,55 @@ import type { CuttableElement } from "./job";
 
 const MAX_SIDE = 960;
 
-/** A copy of what a clip shows at the playhead, before anything is cut off. */
+/** A copy of what a clip shows, before anything is cut off. */
 export async function getSourcePicture({
 	editor,
 	element,
-	maxSide = MAX_SIDE,
+	clipTime = editor.playback.getCurrentTime() - element.startTime,
+	maxSide,
 }: {
 	editor: EditorCore;
 	element: CuttableElement;
+	/** In ticks of the clip. Left out: the playhead. */
+	clipTime?: number;
 	maxSide?: number;
 }): Promise<OffscreenCanvas | null> {
 	const asset = editor.media
 		.getAssets()
 		.find(({ id }) => id === element.mediaId);
-	if (!asset?.url) return null;
+	if (!asset) return null;
+	return readPicture({
+		asset,
+		seconds:
+			element.type === "video"
+				? getClipSourceTicks({
+						...element,
+						clipTime: Math.max(0, Math.min(element.duration - 1, clipTime)),
+					}) / TICKS_PER_SECOND
+				: 0,
+		maxSide,
+	});
+}
+
+/** A copy of a photo, or of a moment of a video. */
+export async function readPicture({
+	asset,
+	seconds,
+	maxSide = MAX_SIDE,
+}: {
+	asset: MediaAsset;
+	seconds: number;
+	maxSide?: number;
+}): Promise<OffscreenCanvas | null> {
+	if (!asset.url) return null;
 	let picture: { source: CanvasImageSource; width: number; height: number };
-	if (element.type === "image") {
+	if (asset.type === "image") {
 		picture = await loadImageSource({ url: asset.url });
 	} else {
-		const clipTime = Math.max(
-			0,
-			Math.min(
-				element.duration - 1,
-				editor.playback.getCurrentTime() - element.startTime,
-			),
-		);
 		const frame = await videoCache.getFrameAt({
 			mediaId: asset.id,
 			file: asset.file,
-			time: getClipSourceTicks({ ...element, clipTime }) / TICKS_PER_SECOND,
+			time: seconds,
 		});
 		if (!frame) return null;
 		const { width, height } = frame.canvas;

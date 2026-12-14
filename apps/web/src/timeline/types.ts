@@ -5,6 +5,7 @@ import type { SoundSettings } from "@/audio/types";
 import type { ClipAnimation } from "@/clip-animations/types";
 import type { TextLook } from "@/text-styles/types";
 import type { Effect } from "@/effects/types";
+import type { Crop } from "@/crop/types";
 import type { Cutout } from "@/cutout/types";
 import type { Mask } from "@/masks/types";
 import type { ParamValues } from "@/params";
@@ -151,6 +152,8 @@ export interface VideoElement extends BaseTimelineElement {
 	/** Beat marks, in ticks of the source file. */
 	beats?: number[];
 	reversedFrom?: ReversedSource;
+	/** What is kept of the picture. Missing: all of it. */
+	crop?: Crop;
 	effects?: Effect[];
 	masks?: Mask[];
 	grade?: Grade;
@@ -164,6 +167,8 @@ export interface ImageElement extends BaseTimelineElement {
 	type: "image";
 	mediaId: string;
 	hidden?: boolean;
+	/** What is kept of the picture. Missing: all of it. */
+	crop?: Crop;
 	effects?: Effect[];
 	masks?: Mask[];
 	grade?: Grade;

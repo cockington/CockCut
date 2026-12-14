@@ -17,6 +17,11 @@ import {
 } from "@/wasm";
 import { useKeyframeSelection } from "@/timeline/hooks/element/use-keyframe-selection";
 import { getElementsAtTime, hasMediaId } from "@/timeline";
+import { canPasteAttributes } from "@/clipboard/attributes";
+import { findCuttable } from "@/cutout/job";
+import { openClipDialog } from "@/timeline/clip-dialog-store";
+import { freezeFrame } from "@/timeline/freeze-frame";
+import { toast } from "sonner";
 import { cancelInteraction } from "@/editor/cancel-interaction";
 import { invokeAction } from "@/actions";
 import { canToggleSourceAudio } from "@/timeline/audio-separation";
@@ -457,6 +462,37 @@ export function useEditorActions() {
 		"paste-copied",
 		() => {
 			editor.clipboard.paste();
+		},
+		undefined,
+	);
+
+	useActionHandler(
+		"paste-attributes",
+		() => {
+			if (canPasteAttributes({ editor })) {
+				openClipDialog({ type: "paste-attributes" });
+			} else {
+				toast.info("Copy a clip first, then select the ones to change");
+			}
+		},
+		undefined,
+	);
+
+	useActionHandler(
+		"crop-selected",
+		() => {
+			const [clip] = selectedElements;
+			if (selectedElements.length === 1 && findCuttable({ editor, ...clip })) {
+				openClipDialog({ type: "crop", clip });
+			}
+		},
+		undefined,
+	);
+
+	useActionHandler(
+		"freeze-frame",
+		() => {
+			void freezeFrame({ editor });
 		},
 		undefined,
 	);

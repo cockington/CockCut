@@ -31,6 +31,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import {
 	Bookmark02Icon,
 	Delete02Icon,
+	CropIcon,
 	SnowIcon,
 	ScissorIcon,
 	MagnetIcon,
@@ -185,9 +186,22 @@ function ToolbarLeftSection() {
 
 				<ToolbarButton
 					icon={<HugeiconsIcon icon={SnowIcon} />}
-					tooltip="Freeze frame (coming soon)"
-					disabled={true}
-					onClick={({ event: _event }) => {}}
+					tooltip="Freeze frame"
+					onClick={({ event }) =>
+						handleAction({ action: "freeze-frame", event })
+					}
+				/>
+
+				<ToolbarButton
+					icon={<HugeiconsIcon icon={CropIcon} />}
+					tooltip="Crop"
+					disabled={
+						selectedElement?.element.type !== "video" &&
+						selectedElement?.element.type !== "image"
+					}
+					onClick={({ event }) =>
+						handleAction({ action: "crop-selected", event })
+					}
 				/>
 
 				<ToolbarButton

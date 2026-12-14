@@ -1,7 +1,9 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import { canPasteAttributes } from "@/clipboard/attributes";
 import { useEditor } from "@/editor/use-editor";
+import { openClipDialog } from "@/timeline/clip-dialog-store";
 import { useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
 import { AudioWaveform, WAVEFORM_GAIN_SAMPLE_COUNT } from "./audio-waveform";
 import { AudioVolumeLine } from "./audio-volume-line";
@@ -75,7 +77,10 @@ import {
 	VolumeOffIcon,
 	VolumeMute02Icon,
 	Search01Icon,
+	CropIcon,
 	Exchange01Icon,
+	PaintBrush01Icon,
+	SnowIcon,
 	KeyframeIcon,
 	MagicWand05Icon,
 } from "@hugeicons/core-free-icons";
@@ -196,7 +201,7 @@ export function getDisplayShortcut({ action }: { action: TAction }) {
 	}
 
 	return uppercase({
-		string: defaultShortcuts[0].replace("+", " "),
+		string: defaultShortcuts[0].replaceAll("+", " "),
 	});
 }
 
@@ -434,6 +439,7 @@ export function TimelineElement({
 						Split
 					</ActionMenuItem>
 					<CopyMenuItem />
+					<PasteAttributesMenuItem />
 					{selectedElements.length === 1 && (
 						<ActionMenuItem
 							action="duplicate-selected"
@@ -484,6 +490,23 @@ export function TimelineElement({
 							{isExpanded ? "Collapse keyframes" : "Expand keyframes"}
 						</ContextMenuItem>
 					)}
+					{selectedElements.length === 1 &&
+						(element.type === "video" || element.type === "image") && (
+							<ActionMenuItem
+								action="crop-selected"
+								icon={<HugeiconsIcon icon={CropIcon} />}
+							>
+								Crop
+							</ActionMenuItem>
+						)}
+					{selectedElements.length === 1 && element.type === "video" && (
+						<ActionMenuItem
+							action="freeze-frame"
+							icon={<HugeiconsIcon icon={SnowIcon} />}
+						>
+							Freeze frame
+						</ActionMenuItem>
+					)}
 					{selectedElements.length === 1 && hasMediaId(element) && (
 						<>
 							<ContextMenuItem
@@ -496,7 +519,13 @@ export function TimelineElement({
 							</ContextMenuItem>
 							<ContextMenuItem
 								icon={<HugeiconsIcon icon={Exchange01Icon} />}
-								disabled
+								onClick={(event: React.MouseEvent) => {
+									event.stopPropagation();
+									openClipDialog({
+										type: "replace",
+										clip: { trackId: track.id, elementId: element.id },
+									});
+								}}
 							>
 								Replace media
 							</ContextMenuItem>
@@ -1228,6 +1257,19 @@ function CopyMenuItem() {
 			icon={<HugeiconsIcon icon={Copy01Icon} />}
 		>
 			Copy
+		</ActionMenuItem>
+	);
+}
+
+function PasteAttributesMenuItem() {
+	const editor = useEditor();
+	if (!canPasteAttributes({ editor })) return null;
+	return (
+		<ActionMenuItem
+			action="paste-attributes"
+			icon={<HugeiconsIcon icon={PaintBrush01Icon} />}
+		>
+			Paste attributes
 		</ActionMenuItem>
 	);
 }

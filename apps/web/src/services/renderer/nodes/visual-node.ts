@@ -2,6 +2,7 @@ import { BaseNode } from "./base-node";
 import type { ActiveClipAnimation, ClipAnimation } from "@/clip-animations";
 import type { Grade } from "@/color/types";
 import type { ActiveLook, Effect, EffectPass } from "@/effects/types";
+import type { Crop } from "@/crop/types";
 import type { Cutout } from "@/cutout/types";
 import type { Mask } from "@/masks/types";
 import type { BlendMode, Transform } from "@/rendering";
@@ -45,6 +46,8 @@ export interface VisualNodeParams {
 	effects?: Effect[];
 	masks?: Mask[];
 	grade?: Grade;
+	crop?: Crop;
+	/** Already on what is left of the picture, except for the matte. */
 	cutout?: CutoutParams;
 	animationIn?: ClipAnimation;
 	animationOut?: ClipAnimation;

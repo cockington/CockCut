@@ -92,6 +92,17 @@ The Sounds tab has 26 tracks and 120 sound effects that the app makes itself, a 
 
 It is in `apps/web/src/audio`, `apps/web/src/sounds` and `apps/web/src/narration`.
 
+## Clip tools
+
+In the bar above the timeline, or with a right click on a clip:
+
+- **Crop**: cut off the edges, freely or in shapes such as 16:9, 9:16 and 1:1. Cutouts, masks, effects and exports all go by what is left.
+- **Freeze frame**: stops the video at the playhead for three seconds, with the same look, and moves the rest of that track along. Stretch or shorten the frozen part like any photo.
+- **Replace media**: another file in the same clip, which keeps its place, effects, adjustments, crop shape and speed. With a longer file, choose which part of it to use; with a shorter one the clip gets shorter.
+- **Paste attributes** (Ctrl+Shift+V): copy a clip, select others, and choose what they get: adjustments, effects, animations, text style, masks, sound, crop, position or speed.
+
+It is in `apps/web/src/crop`, `apps/web/src/clipboard` and `apps/web/src/timeline`.
+
 ## Cutout
 
 Select a video or photo and open the Cutout tab on the right.

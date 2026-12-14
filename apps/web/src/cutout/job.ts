@@ -141,7 +141,8 @@ function findKnownMatte({
 	return null;
 }
 
-async function saveMatte({
+/** Keeps a matte with the project's files, out of sight. */
+export async function saveMatte({
 	editor,
 	projectId,
 	source,
@@ -149,7 +150,8 @@ async function saveMatte({
 }: {
 	editor: EditorCore;
 	projectId: string;
-	source: MediaAsset;
+	/** What it's as large as. */
+	source: { width?: number; height?: number };
 	blob: Blob;
 }): Promise<MediaAsset | null> {
 	const isVideo = blob.type.startsWith("video/");
